@@ -582,7 +582,7 @@ pesimista) y la contribucion por pedido va de S/38,39 a S/96,87 segun ese numero
 Si la entrega real esta sobre ~70%, gpt-4.1 pasa a convenir comodo y la
 conclusion del experimento 1 cambia de signo.
 
-## 5. Prueba F/R — seguimientos: el brazo R se salta el s4  ·  **CORRIENDO desde 2026-10-25 16:05 (Lima)**
+## 5. Prueba F/R — seguimientos: el brazo R se salta el s4  ·  **CERRADA 2026-11-15: s4 eliminado para todos**
 
 **Que se prueba.** Los 7 seguimientos (s1 +20 min ... s7). R no recibe el s4
 ("Si algo te frenó...", el de la mañana siguiente), que en 1-17 oct fue el de
@@ -598,6 +598,22 @@ demas gates no cambian. En R el s5 llega antes (su espera arranca donde iba el s
 que `ad_final.py`, recalculando el brazo con `brazoSeguimiento`. Lectura el
 **2026-11-15** (3 semanas). Regla: si R no esta peor (z > -1), el s4 se elimina
 para todos; si cae, se vuelve a F. Guardarrail: solo ve caidas de ~2,4 pp o mas.
+
+**RESULTADO (lectura 2026-11-15).** Leads nuevos con telefono cuyo primer
+mensaje cayo entre el 26-oct y el 7-nov (Lima), sin contacto previo desde el
+12-oct; pedido = confirmacion "#KP..."/"pedido confirmado" (bot o asesora)
+dentro de 7 dias. 302.733 mensajes de 981 y 451.
+
+| brazo | leads | pedidos | conversion (IC95) | seguimientos/lead | s4/lead |
+|---|---|---|---|---|---|
+| F | 3.577 | 378 | 10,57% (9,60-11,62) | 6,66 | 0,95 |
+| R | 3.733 | 372 | 9,97% (9,05-10,97) | 5,64 | 0,00 |
+
+R-F = -0,60 pp (-5,7% relativo). z binomial **-0,85** (corregida /1,5: -0,57);
+z por dias -1,13 (13 dias, R pierde 7). Por la regla (z > -1) **el s4 se
+elimina para todos**: desplegado 2026-11-15 ~16:23 (Lima) en check-coverage,
+`fu-g4` devuelve siempre `saltar` (reason `s4_eliminado`), tambien sin
+telefono. Lo que la prueba NO descarta: una caida menor a ~2,4 pp.
 
 **OJO al desplegar el workflow desde otra rama:** la salida `saltar` de `fu-g4`
 se agrego por API; un `kapso push` con un definition viejo la borraria.

@@ -28,11 +28,10 @@ caso("independiente del reparto A/D viejo", () => {
   const r = exD.filter((t) => brazoSeguimiento(t) === "R").length / exD.length;
   assert.ok(Math.abs(r - 0.5) < 0.015, `de los D, ${(r * 100).toFixed(1)}% en R`);
 });
-caso("gate con 'saltar': R salta, F sigue la regla de horario", async () => {
+caso("gate con 'saltar' (fu-g4): desde 2026-11-15 salta siempre, F, R y sin telefono", async () => {
   const telR = TELS.find((t) => brazoSeguimiento(t) === "R");
   const telF = TELS.find((t) => brazoSeguimiento(t) === "F");
-  assert.strictEqual(await edge(["enviar", "esperar", "saltar"], telR), "saltar");
-  assert.ok(["enviar", "esperar"].includes(await edge(["enviar", "esperar", "saltar"], telF)));
+  for (const t of [telR, telF, ""]) assert.strictEqual(await edge(["enviar", "esperar", "saltar"], t), "saltar");
 });
 caso("gates sin 'saltar' (s1-s3, s5-s7): R nunca salta", async () => {
   const telR = TELS.find((t) => brazoSeguimiento(t) === "R");

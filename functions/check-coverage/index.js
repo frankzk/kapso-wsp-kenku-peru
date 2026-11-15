@@ -466,10 +466,12 @@ async function routeFollowup(payload, env) {
       if (edges.includes("saltar_voucher") && String(vars.stage || "").toLowerCase().includes("esperando_voucher")) {
         return json({ next_edge: "saltar_voucher", reason: "esperando_voucher" });
       }
-      // Prueba A/B de seguimientos (2026-10-25): solo el gate que tiene la
-      // salida "saltar" (fu-g4) la usa, y solo para el brazo R.
-      if (edges.includes("saltar") && brazoSeguimiento(phoneDelPayload(payload)) === "R") {
-        return json({ next_edge: "saltar", reason: "ab_seguimientos_R" });
+      // s4 eliminado para todos (2026-11-15): la prueba F/R (26-oct a 7-nov)
+      // dio R 9,97% vs F 10,57%, z -0,85 (> -1, regla pactada). El unico gate
+      // con la salida "saltar" es fu-g4, asi que el s4 no sale nunca. El brazo
+      // queda calculado (brazoSeguimiento) solo para releer la prueba.
+      if (edges.includes("saltar")) {
+        return json({ next_edge: "saltar", reason: "s4_eliminado" });
       }
       return json({ next_edge: isQuietHourPeru() ? "esperar" : "enviar" });
     }
