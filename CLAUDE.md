@@ -35,7 +35,11 @@
   pause=738279fc-0263-4eef-8afa-1e084e17521e,
   send-presentation=82d42ab6-6e45-4dc0-be20-ffec6de9b44b,
   send-reminder=828f06f7-8b7f-4a42-87e1-cb2fbb7b42e3 (nodo fu-p5),
-  send-followup-envio=ccb4ba77-0302-4d63-a15f-b6d31539b4e6 (nodo fu-s2).
+  send-followup-envio=ccb4ba77-0302-4d63-a15f-b6d31539b4e6 (nodo fu-s2),
+  pedir-ubicacion=2a376432-fbab-4387-9e96-0bca81182d56,
+  send-followup-s1=1d00e91d-3aec-4ddc-9e75-1e32636e34bb (T7, dormida, sin nodo),
+  guardar-estado=40fe5cc4-a1ce-4655-87fb-5970146009c6 (herramienta guardar_estado
+  del agente: stage + followup_hint + last_product_* en UNA llamada, 2026-11-28).
 - **NO usar el MCP de Kapso para mutaciones**: el conector MCP de Kapso de las
   sesiones está autenticado contra el proyecto de AURELA. Solo sirve
   `search_docs` (documentación, es neutral). Nada de escribir por MCP.
