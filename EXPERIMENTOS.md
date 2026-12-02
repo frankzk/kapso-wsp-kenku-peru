@@ -684,3 +684,30 @@ lift >= 2,3 pp; z <= -1,96 en cualquier semana apaga K.
    PATCH, GET para verificar function_id; recien ahi `PRUEBA_T_ACTIVA = true`.
 4. Anotar aca fecha y hora de cada activacion y el lock del workflow.
 5. Semana 1: contar el volumen real por brazo y recalcular la duracion.
+
+## 7. Costo del modelo (Gemini 3.7 Flash via OpenRouter)  ·  medido con `agent_token_usage`
+
+La API de Kapso no expone facturas: el gasto se suma de
+`agent_token_usage.payload.raw_usage_json.cost` de cada ejecucion. Base 23-26
+nov: US$ 49/dia (~US$ 1.480/mes), ~26.000 tokens de entrada por llamada, 31%
+de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
+
+- **A — guardar_estado (2026-11-28 09:15 Lima, lock 70643).** Funcion
+  `guardar-estado` (40fe5cc4-a1ce-4655-87fb-5970146009c6): stage, followup_hint
+  y last_product_* en UNA llamada (devuelve `vars`, Kapso las aplica). 24 h
+  antes vs 24 h despues: US$ 0,117 -> 0,093 por turno (-20%), US$ 0,126 ->
+  0,098 por conversacion, 0 errores, seguimientos iguales (692 -> 726).
+- **B — cache de 1 h: NO se puede.** Kapso rechaza `prompt_cache_ttl` con
+  Gemini ("is only supported by Anthropic models"). Queda en 5m.
+- **C — recorte del prompt (2026-12-02 14:36 Lima, lock 72487).** 67.671 ->
+  64.730 caracteres: fuera la seccion de la prueba A/C (terminada en
+  septiembre), la presentacion a mano condensada (D esta al 100% y
+  send_presentation no fallo ni una vez en 1.569 llamadas) y los "leelas con
+  get_variable" (las variables ya vienen en el contexto). Se quito la
+  herramienta por defecto get_execution_metadata; Kapso vuelve a agregar solas
+  send_notification_to_user y enter_waiting (no se pueden desactivar).
+- **Donde se va el gasto (24 h tras A, 414 conversaciones):** el PRIMER turno es
+  el 75% (US$ 0,074 c/u, 6,4 llamadas) y el 79% de las conversaciones no pasa
+  de ese turno. El 51% de los primeros turnos es exactamente buscar producto ->
+  send_presentation -> guardar -> complete_task. Siguiente palanca: que ese
+  turno lo atienda codigo (ver la guia de Aurela, "primer turno sin modelo").
