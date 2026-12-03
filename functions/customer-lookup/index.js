@@ -102,6 +102,8 @@ const AD_PRODUCT_MAP = {
   "120248592862470056": "magnesio-12-en-1-complex-capsulas-para-energia-relajacion-muscular-y-bienestar-integral-120-capsulas-superhuman™", // 12 Tipos de Magnesio (variante -> Magnesio 12 en 1 Complex)
   "120248519247800056": "kojic-acid-turmeric-cleansing-pads",                          // Ilumina Tu Piel Apagada (variante -> KojicPads)
   "120253082365510120": "nails-repairing-suero-reparador-de-unas",                    // Energia Sin Estimulantes (asignacion TEMPORAL por el dueno mientras corrige el anuncio)
+  // 2026-12-03 (confirmado por el dueno): en 227 de 227 conversaciones del 29-nov al 2-dic el agente presento este producto.
+  "120249652446500056": "aceite-corporal-magic-100-ml-rellena-tensa-reafirma-e-hidrata-tu-piel", // Reafirma e Hidrata Hoy (Aceite Corporal Magic)
   "120252904020210120": "nails-repairing-suero-reparador-de-unas",                    // Energia Sin Estimulantes (asignacion TEMPORAL por el dueno mientras corrige el anuncio)
   "120253082365500120": "nails-repairing-suero-reparador-de-unas",                    // Energia Sin Estimulantes (el creativo es el serum de hongos; el titular del enlace es de otro producto)
   "120252904445640120": "nails-repairing-suero-reparador-de-unas",                    // Energia Sin Estimulantes (4a variante; creativo del serum de hongos, confirmado por el dueno)
