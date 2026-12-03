@@ -713,6 +713,21 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
   guardar_estado: una llamada menos al modelo en cada primer turno estandar. En
   295 de 295 presentaciones medidas el agente guardaba exactamente eso. Con
   envio parcial no devuelve vars (el agente termina a mano y guarda el).
+- **Primer turno sin modelo — codigo desplegado, APAGADO (2026-12-03).**
+  send-presentation llamada como NODO del flujo (sin `input`) revisa si el
+  primer mensaje es el caso tipico (anuncio enlazado con saludo generico, o el
+  boton de la web con link) y manda la misma presentacion sin el agente;
+  check-coverage decide `presentado`/`agente` (auto-route). Interruptor KV
+  `pt1_pct` ("off" o 0-100, por telefono), via `autoAdmin`. Saludo fijo; la
+  linea de beneficio sale SOLO de `pt1_beneficio:<handle>` cargada REVISADA (la
+  del agente queda como `pt1_candidato:`). Simulacion 29-nov a 2-dic: anuncio
+  enlazado 23% de los primeros turnos (mismo producto 428/428), boton web 20%
+  (352/360). Falta: modo sombra sobre chats reales, cargar beneficios revisados
+  y los 3 nodos del flujo (mostrar al usuario antes).
+- **Biotin 10X (2026-12-03 08:57 Lima, lock 72867).** La ficha no tiene
+  descripcion ni tags y el agente la presento para el cuero cabelludo; es una
+  crema para la PIEL (rostro, brazos, piel no tapada por la ropa). Dato fijo en
+  el prompt (DOSIS Y MODO DE USO). Pendiente del dueno: cargar la descripcion.
 - **Donde se va el gasto (24 h tras A, 414 conversaciones):** el PRIMER turno es
   el 75% (US$ 0,074 c/u, 6,4 llamadas) y el 79% de las conversaciones no pasa
   de ese turno. El 51% de los primeros turnos es exactamente buscar producto ->
