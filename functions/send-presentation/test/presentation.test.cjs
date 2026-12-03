@@ -287,6 +287,7 @@ caso("falla un texto (el precio): corta y dice que falta", async () => {
   const r = await correr();
   assert.strictEqual(r.ok, false); assert.strictEqual(r.reason, "envio_parcial");
   assert.deepStrictEqual(r.enviados, ["saludo", "foto_principal", "foto_antes_despues", "video", "beneficio"]);
+  assert.strictEqual(r.vars, undefined, "envio parcial: el agente termina a mano y guarda el");
   assert.strictEqual(r.fallo.paso, "precio");
   assert.deepStrictEqual(r.pendientes.map((p) => p.paso), ["precio", "testimonio", "pregunta_final"]);
   assert.strictEqual(enviados.length, 5, "no siguio mandando despues del error");
@@ -478,6 +479,42 @@ caso("sanitizador identico al de send-text", async () => {
 // Node se quede sin nada pendiente y salga con codigo 0 SIN imprimir el
 // resumen — o sea, un test colgado pasaria como verde. El timer lo convierte en
 // FALLA y mantiene vivo el proceso mientras tanto.
+// --- Estado guardado por la herramienta (2026-12-03) ---
+caso("presentacion completa: devuelve vars con stage, hint y last_product_*", async () => {
+  mock(); const r = await correr({ input: { nombre: "Magnesio 12 en 1" } });
+  assert.strictEqual(r.ok, true);
+  assert.deepStrictEqual(r.vars, {
+    stage: "producto_mostrado",
+    followup_hint: "quedaste viendo el *Magnesio 12 en 1*",
+    last_product_title: "Magnesio 12 en 1 Complex – Cápsulas para Energía, Relajación Muscular y Bienestar Integral (120 Cápsulas)",
+    last_product_handle: "magnesio-12-en-1",
+  });
+  assert.ok(/NO llames guardar_estado/.test(r.message) && /complete_task/.test(r.message));
+  assert.ok(!/Guarda stage|guarda stage/.test(r.message), "ya no le pide guardar stage al agente");
+});
+caso("sin nombre del agente: el hint usa el titulo corto", async () => {
+  mock(); const r = await correr();
+  assert.strictEqual(r.vars.followup_hint, "quedaste viendo el *Magnesio 12 en 1 Complex*");
+});
+caso("rechazos (variante de control, agotado): sin vars", async () => {
+  mock(); let r = await correr({ vars: { ab_variant: "A" } });
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.vars, undefined);
+  mock({ lookup: { ...producto(), outOfStock: true } }); r = await correr();
+  assert.strictEqual(r.ok, false); assert.strictEqual(r.vars, undefined);
+});
+caso("articulo y largo del hint", () => {
+  assert.strictEqual(P.articulo("Astaxantina 120 Cápsulas"), "la");
+  assert.strictEqual(P.articulo("Black Seed Oil"), "el");
+  assert.strictEqual(P.articulo("Omega 3"), "el");
+  assert.strictEqual(P.articulo("Cápsulas de Ajo"), "las");
+  assert.strictEqual(P.articulo("Ácido R-alfa lipoico"), "el");
+  const largo = P.recortarNombre("SUPER HUMAN Ethiopian Black Seed Oil Aceite de Semilla Negra Prensado en Frio");
+  assert.ok(largo.length <= 45 && !largo.endsWith(" "), largo);
+  assert.strictEqual(P.recortarNombre("*Shampoo Birú*"), "Shampoo Birú");
+  const v = P.varsDePresentacion("", { titulo: "Astaxantina – Antioxidante", handle: "astaxantina" });
+  assert.strictEqual(v.followup_hint, "quedaste viendo la *Astaxantina*");
+});
+
 function conTope(promesa, ms = 3000) {
   let timer;
   const tope = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`colgado: no termino en ${ms} ms`)), ms); });

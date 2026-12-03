@@ -217,10 +217,11 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
         : "Presentacion en curso: el saludo ya salio y el resto (fotos, video, beneficio, precio, testimonio"
           + " y la pregunta final con botones) se esta enviando solo en los proximos segundos.")
         + " NO mandes nada mas"
-        + " en este turno ni repitas nada de eso. Guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+        + " en este turno ni repitas nada de eso." + AVISO_ESTADO_GUARDADO
         + notaZona(zona, cobertura),
       zona: zona || undefined,
       cobertura: cobertura || undefined,
+      vars: varsDePresentacion(nombre, producto_),
     });
   }
 
@@ -235,11 +236,13 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
     ...(ficha ? { variante } : {}),
     ...r,
     duracionTotalMs: deps.ahora() - inicio,
+    // Solo si salio COMPLETA: con envio parcial el agente termina a mano y guarda el.
+    ...(r.ok ? { vars: varsDePresentacion(nombre, producto_) } : {}),
     message: r.ok
       ? (ficha ? "Presentacion enviada completa en 2 mensajes (ficha con foto y precio + promociones con la pregunta"
         + " final con botones); esta variante NO lleva video ni antes/despues a proposito. NO repitas nada de eso."
         : "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso.")
-        + " Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task." + notaZona(zona, cobertura)
+        + AVISO_ESTADO_GUARDADO + notaZona(zona, cobertura)
       : `Se enviaron ${r.enviados.join(", ")} y fallo "${r.fallo.paso}". Manda a mano SOLO lo que falta (campo pendientes), en ese orden, y sigue normal. No repitas lo que ya se envio.`,
   });
 }
@@ -530,6 +533,44 @@ function unidadDe(titulo) {
 
 // "Magnesio 12 en 1 Complex – Capsulas para..." -> "Magnesio 12 en 1 Complex".
 // Solo se usa si el agente no manda `nombre`.
+// ESTADO GUARDADO POR LA HERRAMIENTA (2026-12-03). Kapso aplica al flujo las
+// `vars` que devuelve una funcion (verificado con agendar_retoma y
+// guardar-estado), asi que tras una presentacion completa el agente ya no gasta
+// una llamada al modelo en guardar_estado: en 295 de 295 presentaciones medidas
+// guardaba exactamente esto (stage producto_mostrado, el hint del producto y
+// last_product_*). El primer turno es el 75% del gasto de IA.
+const AVISO_ESTADO_GUARDADO = " El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo"
+  + " guardado por esta herramienta: NO llames guardar_estado. Llama complete_task.";
+
+function varsDePresentacion(nombre, producto) {
+  const corto = recortarNombre(nombre || nombreCorto(producto.titulo));
+  return {
+    stage: "producto_mostrado",
+    followup_hint: `quedaste viendo ${articulo(corto)} *${corto}*`,
+    last_product_title: String(producto.titulo || "").slice(0, 200),
+    last_product_handle: String(producto.handle || "").slice(0, 200),
+  };
+}
+
+// El hint va en los seguimientos ("{hint} — ¿te quedó alguna duda?"): corto.
+function recortarNombre(nombre) {
+  const t = String(nombre || "").replace(/[*_~`]/g, "").replace(/\s+/g, " ").trim();
+  if (t.length <= 45) return t;
+  const corte = t.slice(0, 45);
+  const espacio = corte.lastIndexOf(" ");
+  return (espacio >= 20 ? corte.slice(0, espacio) : corte).trim();
+}
+
+const MASCULINOS_EN_A = new Set(["omega", "alfa", "alpha", "ultra", "mega", "extra", "magma", "aroma", "pijama", "sofa", "sistema"]);
+
+function articulo(nombre) {
+  const primera = String(nombre || "").trim().split(/\s+/)[0].toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/g, "");
+  if (primera.endsWith("as") && primera.length > 4) return "las";
+  if (primera.endsWith("a") && !MASCULINOS_EN_A.has(primera)) return "la";
+  return "el";
+}
+
 function nombreCorto(titulo) {
   const t = String(titulo || "").trim();
   const corte = t.split(/\s[–—-]\s/)[0].trim();
@@ -797,5 +838,5 @@ function json(body, status = 200) {
 }
 
 globalThis.__kenkuSendPresentation = {
-  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps,
+  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps, varsDePresentacion, articulo, recortarNombre,
 };

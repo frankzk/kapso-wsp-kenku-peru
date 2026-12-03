@@ -339,7 +339,8 @@ caso("K: adopcion registrada con la variante (abx_present:<dia>:<resultado>:K:<c
 caso("K: el mensaje al agente avisa que NO lleva video ni antes/despues", async () => {
   const r = await correrK();
   assert.ok(/NO lleva video ni antes\/despues/.test(r.respuesta.message), r.respuesta.message);
-  assert.ok(/stage="producto_mostrado"/.test(r.respuesta.message));
+  assert.ok(/NO llames guardar_estado/.test(r.respuesta.message));
+  assert.strictEqual(r.respuesta.vars.stage, "producto_mostrado");
   const w = await correrK({ waitUntil: true });
   assert.ok(/NO lleva video/.test(w.respuesta.message) && w.segundoPlano.ok);
 });

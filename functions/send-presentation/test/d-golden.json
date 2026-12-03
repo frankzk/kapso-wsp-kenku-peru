@@ -23,7 +23,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -153,7 +159,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -280,7 +292,13 @@
    "omitidos": [],
    "duracionMs": 11800,
    "duracionTotalMs": 13500,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -377,7 +395,13 @@
    "omitidos": [],
    "duracionMs": 8850,
    "duracionTotalMs": 10550,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -467,7 +491,13 @@
    "omitidos": [],
    "duracionMs": 18450,
    "duracionTotalMs": 20150,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -587,7 +617,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -717,7 +753,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task. La zona ya vino en el mensaje (Lima / Lima / Ate; contraentrega) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task. La zona ya vino en el mensaje (Lima / Lima / Ate; contraentrega) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
   },
   "segundoPlano": null,
   "enviados": [
@@ -854,7 +896,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; agencia Shalom, adelanto S/30) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; agencia Shalom, adelanto S/30) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
   },
   "segundoPlano": null,
   "enviados": [
@@ -991,7 +1039,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; cobertura no confirmada) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; cobertura no confirmada) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
   },
   "segundoPlano": null,
   "enviados": [
@@ -1128,7 +1182,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -1259,7 +1319,13 @@
    ],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -1620,7 +1686,13 @@
    ],
    "duracionMs": 21000,
    "duracionTotalMs": 25000,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -1743,7 +1815,13 @@
     "testimonio",
     "pregunta_final"
    ],
-   "message": "Presentacion en curso: el saludo ya salio y el resto (fotos, video, beneficio, precio, testimonio y la pregunta final con botones) se esta enviando solo en los proximos segundos. NO mandes nada mas en este turno ni repitas nada de eso. Guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "message": "Presentacion en curso: el saludo ya salio y el resto (fotos, video, beneficio, precio, testimonio y la pregunta final con botones) se esta enviando solo en los proximos segundos. NO mandes nada mas en este turno ni repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task.",
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   }
   },
   "segundoPlano": {
    "ok": true,
@@ -1887,7 +1965,13 @@
    "omitidos": [],
    "duracionMs": 21400,
    "duracionTotalMs": 23100,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "Zapatillas Ortopédicas – Comodidad",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2050,7 +2134,13 @@
    "omitidos": [],
    "duracionMs": 12550,
    "duracionTotalMs": 14250,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2153,7 +2243,13 @@
    "omitidos": [],
    "duracionMs": 5900,
    "duracionTotalMs": 7600,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2231,7 +2327,13 @@
    "omitidos": [],
    "duracionMs": 5900,
    "duracionTotalMs": 7600,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2310,7 +2412,13 @@
    "omitidos": [],
    "duracionMs": 12550,
    "duracionTotalMs": 14250,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2415,7 +2523,13 @@
    "omitidos": [],
    "duracionMs": 12550,
    "duracionTotalMs": 14250,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; agencia Shalom, adelanto S/30) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task. La zona ya vino en el mensaje (La Libertad / Sánchez Carrión / Huamachuco; agencia Shalom, adelanto S/30) y la pregunta final ya pidio la promo: guarda region, provincia y distrito con save_order_state. NO preguntes Lima/provincia ni el distrito."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2527,7 +2641,13 @@
    "omitidos": [],
    "duracionMs": 14250,
    "duracionTotalMs": 15950,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
@@ -2643,7 +2763,13 @@
    "omitidos": [],
    "duracionMs": 12550,
    "duracionTotalMs": 14250,
-   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. Ahora guarda stage=\"producto_mostrado\" + followup_hint y llama complete_task."
+   "vars": {
+    "stage": "producto_mostrado",
+    "followup_hint": "quedaste viendo el *Black Seed Oil*",
+    "last_product_title": "SUPER HUMAN Ethiopian Black Seed Oil – Aceite de Semilla Negra Prensado en Frío",
+    "last_product_handle": "black-seed-oil"
+   },
+   "message": "Presentacion enviada completa, incluida la pregunta final con botones. NO repitas nada de eso. El estado (stage, followup_hint, last_product_title y last_product_handle) YA quedo guardado por esta herramienta: NO llames guardar_estado. Llama complete_task."
   },
   "segundoPlano": null,
   "enviados": [
