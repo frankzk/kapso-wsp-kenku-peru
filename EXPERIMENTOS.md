@@ -706,6 +706,13 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
   get_variable" (las variables ya vienen en el contexto). Se quito la
   herramienta por defecto get_execution_metadata; Kapso vuelve a agregar solas
   send_notification_to_user y enter_waiting (no se pueden desactivar).
+- **D — send_presentation guarda el estado (2026-12-03 08:13 Lima la funcion,
+  08:17 el prompt, lock 72846).** Tras una presentacion completa la herramienta
+  devuelve `vars` (stage producto_mostrado, followup_hint "quedaste viendo el
+  *X*", last_product_title y last_product_handle) y el agente ya no llama
+  guardar_estado: una llamada menos al modelo en cada primer turno estandar. En
+  295 de 295 presentaciones medidas el agente guardaba exactamente eso. Con
+  envio parcial no devuelve vars (el agente termina a mano y guarda el).
 - **Donde se va el gasto (24 h tras A, 414 conversaciones):** el PRIMER turno es
   el 75% (US$ 0,074 c/u, 6,4 llamadas) y el 79% de las conversaciones no pasa
   de ese turno. El 51% de los primeros turnos es exactamente buscar producto ->
