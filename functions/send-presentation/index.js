@@ -103,6 +103,30 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
   const input = isPlainObject(payload.input) ? payload.input : payload;
   const ctx = contexto(payload, input, env);
 
+  // Mantenimiento del primer turno sin modelo (interruptor, beneficios, estado).
+  if (isPlainObject(input.autoAdmin)) return json(await autoAdmin(input.autoAdmin, env, ctx));
+  // Sombra: que habria hecho el primer turno sin modelo en una conversacion real,
+  // mirandola como estaba antes de nuestro primer mensaje. No envia nada.
+  if (isPlainObject(input.primerTurnoSombra)) {
+    const sp = input.primerTurnoSombra;
+    const p2 = {
+      primerTurnoDryRun: true, sombraHistorica: true,
+      execution_context: { vars: isPlainObject(sp.vars) ? sp.vars : {} },
+      whatsapp_context: { conversation: { id: sp.conversation_id, phone_number_id: sp.phone_number_id, phone_number: sp.phone_number } },
+    };
+    return json(await primerTurno(p2, contexto(p2, {}, env), env, execCtx, inicio, limite));
+  }
+  // Llamada desde el NODO del flujo (no trae `input` ni producto): primer turno
+  // sin modelo. El agente siempre llama con `input`.
+  if (esLlamadaDeNodo(payload)) return json(await primerTurno(payload, ctx, env, execCtx, inicio, limite));
+
+  return presentar(input, ctx, env, execCtx, inicio, limite);
+}
+
+// La presentacion en si. `auto` solo lo pasa primerTurno: { verificar(lookup),
+// beneficioDe(handle) } para decidir, ya con el producto real en la mano, si el
+// caso sigue siendo el tipico y que linea de beneficio usar.
+async function presentar(input, ctx, env, execCtx, inicio, limite, auto = null) {
   // --- Guardas: todo lo que no sea el caso limpio vuelve al camino manual ---
 
   const variante = String(ctx.vars.ab_variant || "").trim().toUpperCase();
@@ -121,14 +145,14 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
   }
 
   const saludo = sanitize(input.saludo || input.greeting || "").clean;
-  const beneficio = sanitize(input.beneficio || input.benefit || "").clean;
-  if (!saludo || !beneficio) {
+  let beneficio = sanitize(input.beneficio || input.benefit || "").clean;
+  if (!saludo || (!beneficio && !auto)) {
     return rechazo("faltan_textos",
       "Faltan `saludo` y/o `beneficio` (o eran narracion interna). Vuelve a llamar con las dos lineas escritas para el cliente.");
   }
   // El beneficio va ANTES del precio a proposito: si trae precio, promo o link
   // arruina la secuencia.
-  if (/S\/\s?\d|https?:\/\/|3x2|5x3/i.test(beneficio)) {
+  if (beneficioConPrecio(beneficio)) {
     return rechazo("beneficio_con_precio",
       "El `beneficio` no puede traer precio, promos ni links: es una linea sobre el RESULTADO para el cliente. Reescribela y vuelve a llamar.");
   }
@@ -146,6 +170,14 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
 
   const precio = precioUnico(lookup);
   if (!precio.ok) return rechazo(precio.reason, precio.message);
+
+  if (auto) {
+    const motivo = auto.verificar ? auto.verificar(lookup) : null;
+    if (motivo) return rechazo(motivo, "No es el caso tipico: lo atiende el agente.");
+    beneficio = sanitize(await auto.beneficioDe(lookup.product.handle) || "").clean;
+    if (!beneficio || beneficioConPrecio(beneficio)) return rechazo("sin_beneficio", "Todavia no hay linea de beneficio guardada para este producto.");
+    if (auto.candado && !(await auto.candado())) return rechazo("candado", "Otra ejecucion ya esta presentando en esta conversacion.");
+  }
 
   const titulo = String(lookup.product.title || "").trim();
   const nombre = sanitize(input.nombre || input.name || "").clean || nombreCorto(titulo);
@@ -227,6 +259,7 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
 
   // Sin waitUntil (tests, u otro runtime) se espera todo antes de responder.
   const r = await resto;
+  if (r.ok && !auto) await recordarBeneficio(env, producto_.handle, beneficio);
   return json({
     ok: r.ok,
     sent: true,
@@ -235,6 +268,9 @@ async function handleRequest(request, env = globalThis, execCtx = null) {
     compacta,
     ...(ficha ? { variante } : {}),
     ...r,
+    // El prompt dice que la respuesta trae la cobertura de la zona del boton web:
+    // en este camino (el unico que corre en Kapso) faltaba.
+    ...(zona ? { zona, cobertura: cobertura || undefined } : {}),
     duracionTotalMs: deps.ahora() - inicio,
     // Solo si salio COMPLETA: con envio parcial el agente termina a mano y guarda el.
     ...(r.ok ? { vars: varsDePresentacion(nombre, producto_) } : {}),
@@ -837,6 +873,285 @@ function json(body, status = 200) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// PRIMER TURNO SIN MODELO (2026-12-03, apagado por defecto).
+//
+// El primer turno es el 72-75% del gasto de IA y en la mayoria no decide nada:
+// el cliente llega de un anuncio enlazado con el saludo predeterminado, o del
+// boton de la web con "Hola, quiero pedir X ... link", y el agente gasta 4-5
+// llamadas al modelo en buscar el producto, llamar a esta misma funcion y
+// cerrar. Aca un NODO del flujo (antes del agente) revisa si es ese caso y, si
+// lo es, manda la MISMA presentacion. Si no, no envia nada y atiende el agente.
+// Simulado sobre 1.833 conversaciones (29-nov a 2-dic): mismo producto que el
+// agente en 428 de 428 (anuncio) y 352 de 360 (boton web).
+//
+// Interruptor: KV `pt1_pct` = "off" o 0-100 (sin valor = apagado). Reparto
+// estable por telefono (sal "pt1:"). El saludo es fijo; la linea de beneficio
+// sale de KV `pt1_beneficio:<handle>` (se siembra con autoAdmin, y la primera
+// vez que el agente presenta un producto sin linea queda guardada la suya). Sin
+// linea guardada, el caso va al agente.
+// ---------------------------------------------------------------------------
+const PT_KV_PCT = "pt1_pct";
+const PT_VENTANA_MS = 15 * 60 * 1000;
+const PT_MAX_MENSAJES = 3;
+const PT_GENERICAS = new Set(("hola holaa ola buenas buenos buen dia dias tardes tarde noches noche quiero quisiera deseo"
+  + " necesito mas informacion info informes sobre el la los las lo de del un una unos unas por favor porfavor porfa"
+  + " precio precios cuanto cuesta cuestan vale valen esta estan costo sale me interesa interesado interesada puedo"
+  + " obtener conseguir gustaria este esto ese eso producto productos promocion promociones promo oferta ofertas y su"
+  + " sus saber podria podrian dar pueden puede brindar brindarme detalles detalle que es a en al para con mi te le se"
+  + " ver conocer saludos gracias kenku peru pedir comprar adquirir informarme informar").split(" "));
+
+function esLlamadaDeNodo(payload) {
+  return !isPlainObject(payload.input) && !payload.product && !payload.handle && !payload.producto
+    && (isPlainObject(payload.execution_context) || isPlainObject(payload.whatsapp_context));
+}
+
+function beneficioConPrecio(texto) {
+  return /S\/\s?\d|https?:\/\/|3x2|5x3/i.test(String(texto || ""));
+}
+
+function ptPalabras(texto) {
+  return String(texto || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter((w) => w.length > 1);
+}
+
+function ptBucket(id) {
+  let h = 2166136261;
+  for (const ch of `pt1:${id || ""}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h % 100;
+}
+
+// Nombre para el saludo, con la regla del prompt: solo si parece nombre real.
+function ptNombre(vars, contactName) {
+  const candidato = String(vars.known_customer_name || contactName || "").trim();
+  if (!/^[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{2,11}( [A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]{1,14})?$/.test(candidato)) return "";
+  const primero = candidato.split(" ")[0];
+  if (["Don", "Doña", "Sra", "Srta", "Mis", "Los", "Las", "Soy"].includes(primero)) return "";
+  return primero[0].toUpperCase() + primero.slice(1).toLowerCase();
+}
+
+function ptTexto(m) {
+  return String(m?.text?.body || m?.kapso?.content || "");
+}
+
+// Lo que escribio el cliente en el caso "boton de la web".
+function ptLeerWeb(texto) {
+  if (!/quiero pedir/i.test(texto)) return null;
+  const link = /kenku\.pe\/products\/([^\s?#]+)/i.exec(texto);
+  if (!link) return null;
+  let handle = link[1].replace(/[.,;)]+$/, "");
+  try { handle = decodeURIComponent(handle); } catch { /* tal cual */ }
+  const zona = /soy de\s+([^\/\n]+?)\s*\/\s*([^\/\n]+?)\s*\/\s*([^\n]+?)\s*(?:\.\s|\.$|\s+https?:|$)/i.exec(texto);
+  return { handle, ubicacion: zona ? `${zona[1]} / ${zona[2]} / ${zona[3]}` : null };
+}
+
+// Palabras del cliente que no son ni del saludo generico ni del producto, el
+// anuncio o su zona: si hay alguna, trae contenido propio y va al agente.
+function ptPalabrasPropias(texto, permitidas) {
+  const sinLinks = String(texto || "").replace(/https?:\/\/\S+/g, " ");
+  const ok = new Set(permitidas.flatMap((t) => ptPalabras(t)));
+  return ptPalabras(sinLinks).filter((w) => !PT_GENERICAS.has(w) && !ok.has(w));
+}
+
+async function ptHistorial(ctx) {
+  const url = `${KAPSO}/meta/whatsapp/v24.0/${encodeURIComponent(ctx.phoneNumberId)}/messages`
+    + `?conversation_id=${encodeURIComponent(ctx.conversationId)}&limit=20`;
+  const res = await fetch(url, { headers: { "X-API-Key": ctx.apiKey } });
+  if (!res.ok) return null;
+  const body = await res.json().catch(() => null);
+  return Array.isArray(body?.data) ? body.data : null;
+}
+
+async function ptAnotar(env, ctx, motivo) {
+  try {
+    const kv = env.KV || globalThis.KV;
+    if (!kv || !ctx.conversationId) return;
+    const day = new Date(Date.now() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    await kv.put(`pt1:${day}:${motivo}:${ctx.conversationId}`, "1", { expirationTtl: 30 * 24 * 3600 });
+  } catch { /* best effort */ }
+}
+
+// La linea que escribio el agente queda solo como CANDIDATA (pt1_candidato:<handle>,
+// la ultima). El primer turno sin modelo usa unicamente pt1_beneficio, que se
+// carga REVISADA con autoAdmin: una linea inventada no puede quedar fija (paso
+// el 2026-12-03 con Biotin 10X, presentada como para el cabello y es para la piel).
+async function recordarBeneficio(env, handle, beneficio) {
+  try {
+    const kv = env.KV || globalThis.KV;
+    if (!kv || !handle || !beneficio) return;
+    await kv.put(`pt1_candidato:${handle}`, String(beneficio).slice(0, 300), { expirationTtl: 30 * 24 * 3600 });
+  } catch { /* best effort */ }
+}
+
+async function primerTurno(payload, ctx, env, execCtx, inicio, limite) {
+  const no = (reason, extra = {}) => ({ ok: false, auto: true, reason, vars: { presentacion_auto: "ninguna" }, ...extra });
+  try {
+    const vars = ctx.vars;
+    // Sin red: en los turnos siguientes esto corta en milisegundos.
+    if (vars.presentacion_auto) return { ok: false, auto: true, reason: "ya_evaluado" };
+    if (String(vars.stage || "explorando").toLowerCase() !== "explorando") return no("no_es_primer_turno");
+    if (vars.recent_order_name) return no("postventa");
+    if (String(vars.ab_variant || "").toUpperCase() !== "D") return no("variante");
+    if (!ctx.apiKey || !ctx.phoneNumberId || !ctx.conversationId || !(ctx.to || ctx.bsuid)) return no("sin_contexto");
+
+    const kv = env.KV || globalThis.KV;
+    if (!kv) return no("sin_kv");
+    const crudo = String((await kv.get(PT_KV_PCT)) || "off").trim().toLowerCase();
+    const pct = crudo === "off" ? 0 : Math.max(0, Math.min(100, Number(crudo) || 0));
+    const simular = payload.primerTurnoDryRun === true;
+    if (pct <= 0 && !simular) return no("apagado");
+
+    const deAnuncio = Boolean(vars.ad_referral_ad_id || vars.ad_referral_headline || vars.ad_referral_source_url);
+    const handleAnuncio = String(vars.ad_referral_product_handle || "").trim();
+    if (deAnuncio && !handleAnuncio) return no("anuncio_sin_enlazar");
+
+    let mensajes = await ptHistorial(ctx);
+    if (!mensajes) return no("sin_historial");
+    const historica = simular && payload.sombraHistorica === true;
+    if (historica) {
+      const salientes = mensajes.filter((m) => m?.kapso?.direction === "outbound").map((m) => Number(m.timestamp));
+      const corte = salientes.length ? Math.min(...salientes) : Infinity;
+      mensajes = mensajes.filter((m) => Number(m.timestamp) < corte || (Number(m.timestamp) === corte && m?.kapso?.direction === "inbound"));
+    }
+    if (mensajes.some((m) => m?.kapso?.direction === "outbound")) return no("ya_hay_mensajes_nuestros");
+    const entrantes = mensajes.filter((m) => m?.kapso?.direction === "inbound")
+      .sort((a, b) => Number(a.timestamp) - Number(b.timestamp));
+    if (!entrantes.length) return no("sin_mensajes");
+    if (entrantes.length > PT_MAX_MENSAJES) return no("muchos_mensajes");
+    if (entrantes.some((m) => m.type !== "text")) return no("no_es_texto");
+    const ultimo = Number(entrantes[entrantes.length - 1].timestamp) * 1000;
+    if (!historica && !(deps.ahora() - ultimo < PT_VENTANA_MS)) return no("mensaje_viejo");
+
+    const texto = entrantes.map(ptTexto).join(" \n ");
+    let handle = handleAnuncio;
+    let ubicacion = null;
+    let caso = "anuncio";
+    if (!deAnuncio) {
+      const web = ptLeerWeb(texto);
+      if (!web) return no("organico");
+      handle = web.handle; ubicacion = web.ubicacion; caso = "web";
+    }
+
+    const digits = String(ctx.to || "").replace(/\D/g, "");
+    if (!simular && ptBucket(digits || ctx.conversationId) >= pct) {
+      await ptAnotar(env, ctx, `control_${caso}`);
+      return no("fuera_del_porcentaje", { caso });
+    }
+
+    const contacto = entrantes.map((m) => m?.kapso?.contact_name).find(Boolean) || payload.whatsapp_context?.conversation?.contact_name;
+    const nombreCliente = ptNombre(vars, contacto);
+    const pidioPrecio = /\b(precio|precios|cu[aá]nto|costo|cuesta|vale)\b/i.test(texto);
+    const saludo = `¡Hola${nombreCliente ? ` ${nombreCliente}` : ""}! Soy *Akemi* de Kenku 😊`
+      + (pidioPrecio ? " Ahí abajo te dejo el precio y las promos 👇" : "");
+
+    const auto = {
+      verificar: (lookup) => {
+        // "Soy de R / P / D" solo se acepta en el formato del boton de la web;
+        // un "soy de Arequipa, ¿hacen envios?" suelto es contenido propio.
+        const propias = ptPalabrasPropias(texto, [
+          lookup.product.title, lookup.product.handle, handle,
+          vars.ad_referral_headline, vars.ad_referral_body, ubicacion ? `soy de ${ubicacion}` : "",
+        ]);
+        return propias.length ? "mensaje_con_contenido" : null;
+      },
+      beneficioDe: (h) => kv.get(`pt1_beneficio:${h}`),
+      candado: async () => {
+        if (simular) return true;
+        const key = `pt1_lock:${ctx.conversationId}`;
+        if (await kv.get(key)) return false;
+        await kv.put(key, "1", { expirationTtl: 3600 });
+        return true;
+      },
+    };
+    if (simular) {
+      // Sombra: todo menos enviar. Sirve para revisar una conversacion real.
+      const lookup = await invocar(PRODUCT_LOOKUP_FN, { product: handle, message: handle }, ctx.apiKey);
+      const precio = precioUnico(lookup);
+      if (!precio.ok) return no(precio.reason, { dryRun: true, caso });
+      const motivo = auto.verificar(lookup);
+      const beneficio = await auto.beneficioDe(lookup.product.handle);
+      return { ok: false, auto: true, dryRun: true, caso, reason: motivo || (beneficio ? "presentaria" : "sin_beneficio"),
+        handle: lookup.product.handle, saludo, beneficio: beneficio || null, ubicacion };
+    }
+
+    const res = await presentar({ product: handle, saludo, ...(ubicacion ? { ubicacion } : {}) }, ctx, env, execCtx, inicio, limite, auto);
+    const r = JSON.parse(await res.text());
+    const prod = r.producto || {};
+    const nombre = recortarNombre(nombreCorto(prod.titulo || handle));
+    if (r.ok === true) {
+      await ptAnotar(env, ctx, `presentado_${caso}`);
+      const zonaTxt = r.zona
+        ? ` El cliente ya dijo su zona (${r.zona.region} / ${r.zona.provincia} / ${r.zona.distrito}`
+          + `${r.cobertura ? (r.cobertura.cod ? "; contraentrega" : `; agencia ${r.cobertura.courier}`) : ""}) y la pregunta final`
+          + " ya le pidio la promo: en tu proximo turno guarda region, provincia y distrito con save_order_state y NO preguntes Lima/provincia."
+        : (vars.known_address ? ' Quedo pendiente la pregunta de si se lo enviamos a la direccion guardada.'
+          : ' Quedo pendiente la pregunta "¿te encuentras en Lima o en provincia?".');
+      return {
+        ok: true, auto: true, caso, producto: prod, enviados: r.enviados, duracionTotalMs: r.duracionTotalMs,
+        vars: {
+          ...(r.vars || {}),
+          presentacion_auto: `SI: el sistema ya le envio al cliente la presentacion completa de *${nombre}* (handle ${prod.handle};`
+            + ` precio S/ ${prod.precio}), con saludo, fotos, beneficio, precio con promos 3x2 y 5x3 y la pregunta final con botones.${zonaTxt}`,
+        },
+      };
+    }
+    if (r.reason === "envio_parcial") {
+      await ptAnotar(env, ctx, `parcial_${caso}`);
+      return {
+        ok: false, auto: true, caso, reason: "envio_parcial", enviados: r.enviados, pendientes: r.pendientes,
+        vars: {
+          last_product_title: String(prod.titulo || "").slice(0, 200),
+          last_product_handle: String(prod.handle || "").slice(0, 200),
+          presentacion_auto: `PARCIAL: el sistema empezo a presentar *${nombre}* (handle ${prod.handle}) y solo logro enviar:`
+            + ` ${(r.enviados || []).join(", ")}. Falta: ${(r.pendientes || []).map((x) => x.paso).join(", ")}.`
+            + " Completa SOLO lo que falta, en ese orden, sin repetir lo enviado.",
+        },
+      };
+    }
+    await ptAnotar(env, ctx, `agente_${r.reason || "rechazo"}`);
+    return no(r.reason || "rechazo", { caso });
+  } catch (error) {
+    return no("error", { error: error instanceof Error ? error.message : String(error) });
+  }
+}
+
+// Mantenimiento por invoke directo: { input: { autoAdmin: { KAPSO_API_KEY, pct, beneficios, status } } }.
+// Sin la clave del proyecto no hace nada.
+async function autoAdmin(admin, env, ctx) {
+  const kv = env.KV || globalThis.KV;
+  if (!kv) return { ok: false, reason: "sin_kv" };
+  if (!ctx.apiKey || admin.KAPSO_API_KEY !== ctx.apiKey) return { ok: false, reason: "no_autorizado" };
+  const out = { ok: true };
+  if (admin.pct !== undefined) {
+    const v = String(admin.pct).trim().toLowerCase();
+    if (v !== "off" && !(Number(v) >= 0 && Number(v) <= 100)) return { ok: false, reason: "pct_invalido" };
+    await kv.put(PT_KV_PCT, v);
+  }
+  if (isPlainObject(admin.beneficios)) {
+    out.guardados = 0; out.rechazados = [];
+    for (const [handle, texto] of Object.entries(admin.beneficios)) {
+      const limpio = sanitize(texto || "").clean;
+      if (!handle || !limpio || beneficioConPrecio(limpio)) { out.rechazados.push(handle); continue; }
+      await kv.put(`pt1_beneficio:${handle}`, limpio.slice(0, 300)); out.guardados += 1;
+    }
+  }
+  if (Array.isArray(admin.borrar)) {
+    out.borrados = 0;
+    for (const handle of admin.borrar.slice(0, 200)) {
+      if (await kv.get(`pt1_beneficio:${handle}`)) { await kv.delete(`pt1_beneficio:${handle}`); out.borrados += 1; }
+    }
+  }
+  if (Array.isArray(admin.ver)) {
+    out.beneficios = {}; out.candidatos = {};
+    for (const handle of admin.ver.slice(0, 60)) {
+      out.beneficios[handle] = await kv.get(`pt1_beneficio:${handle}`);
+      out.candidatos[handle] = await kv.get(`pt1_candidato:${handle}`);
+    }
+  }
+  out.pct = (await kv.get(PT_KV_PCT)) || "off";
+  return out;
+}
+
 globalThis.__kenkuSendPresentation = {
-  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps, varsDePresentacion, articulo, recortarNombre,
+  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps, varsDePresentacion, articulo, recortarNombre, primerTurno, esLlamadaDeNodo, ptLeerWeb, ptPalabrasPropias, ptNombre, ptBucket, autoAdmin,
 };

@@ -132,7 +132,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_con_ancla": {
@@ -268,7 +269,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_media_minima": {
@@ -372,7 +374,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_sin_media": {
@@ -465,7 +468,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_sin_testimonio": {
@@ -590,7 +594,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_known_address": {
@@ -726,7 +731,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_zona_cod": {
@@ -752,6 +758,14 @@
    ],
    "omitidos": [],
    "duracionMs": 21400,
+   "zona": {
+    "region": "Lima",
+    "provincia": "Lima",
+    "distrito": "Ate"
+   },
+   "cobertura": {
+    "cod": true
+   },
    "duracionTotalMs": 23100,
    "vars": {
     "stage": "producto_mostrado",
@@ -869,7 +883,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_zona_shalom": {
@@ -895,6 +910,16 @@
    ],
    "omitidos": [],
    "duracionMs": 21400,
+   "zona": {
+    "region": "La Libertad",
+    "provincia": "Sánchez Carrión",
+    "distrito": "Huamachuco"
+   },
+   "cobertura": {
+    "cod": false,
+    "courier": "Shalom",
+    "adelanto": 30
+   },
    "duracionTotalMs": 23100,
    "vars": {
     "stage": "producto_mostrado",
@@ -1012,7 +1037,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_zona_caida": {
@@ -1038,6 +1064,11 @@
    ],
    "omitidos": [],
    "duracionMs": 21400,
+   "zona": {
+    "region": "La Libertad",
+    "provincia": "Sánchez Carrión",
+    "distrito": "Huamachuco"
+   },
    "duracionTotalMs": 23100,
    "vars": {
     "stage": "producto_mostrado",
@@ -1155,7 +1186,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_bsuid": {
@@ -1291,7 +1323,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c2"
+   "abx_present:2026-11-17:completa:c2",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_falla_video": {
@@ -1419,7 +1452,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa_sin_media:c1"
+   "abx_present:2026-11-17:completa_sin_media:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_falla_precio": {
@@ -1777,7 +1811,8 @@
    1000
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa_sin_media:c1"
+   "abx_present:2026-11-17:completa_sin_media:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_catalogo_lento": {
@@ -2074,7 +2109,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "anuncio_agotado": {
@@ -2221,7 +2257,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_media_minima": {
@@ -2305,7 +2342,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_sin_media": {
@@ -2388,7 +2426,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_known_address": {
@@ -2499,7 +2538,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_zona_shalom": {
@@ -2522,6 +2562,16 @@
    ],
    "omitidos": [],
    "duracionMs": 12550,
+   "zona": {
+    "region": "La Libertad",
+    "provincia": "Sánchez Carrión",
+    "distrito": "Huamachuco"
+   },
+   "cobertura": {
+    "cod": false,
+    "courier": "Shalom",
+    "adelanto": 30
+   },
    "duracionTotalMs": 14250,
    "vars": {
     "stage": "producto_mostrado",
@@ -2617,7 +2667,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_falla_cabecera": {
@@ -2722,7 +2773,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c1"
+   "abx_present:2026-11-17:completa:c1",
+   "pt1_candidato:black-seed-oil"
   ]
  },
  "organico_falla_foto": {
@@ -2850,7 +2902,8 @@
    1250
   ],
   "kvPuts": [
-   "abx_present:2026-11-17:completa:c2"
+   "abx_present:2026-11-17:completa:c2",
+   "pt1_candidato:black-seed-oil"
   ]
  }
 }

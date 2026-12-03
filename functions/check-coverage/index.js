@@ -418,6 +418,17 @@ async function routeFollowup(payload, env) {
       ? payload.whatsapp_context.messages
       : [];
 
+    // Primer turno sin modelo (nodo auto-route, 2026-12-03): el nodo anterior
+    // (send-presentation como funcion del flujo) deja su respuesta en
+    // vars.auto_present. Solo si presento COMPLETO se salta al agente y se pasa
+    // a los seguimientos; cualquier otra cosa (apagado, no aplicaba, parcial,
+    // error, respuesta ausente) la atiende el agente como siempre.
+    if (edges.includes("presentado") && edges.includes("agente")) {
+      const out = leerAutoPresent(vars.auto_present);
+      const hecho = out.ok === true && out.auto === true && out.dryRun !== true;
+      return json({ next_edge: hecho ? "presentado" : "agente", reason: hecho ? "presentacion_sin_modelo" : String(out.reason || "sin_resultado") });
+    }
+
     // Una ejecucion vieja de seguimiento no debe seguir enviando mensajes si
     // otra ejecucion ya atendio un inbound mas reciente. La mandamos por la
     // ruta respondio; loop-guard compara la generacion y la termina en silencio.
@@ -574,6 +585,14 @@ function inboundText(message) {
 // siguiente), que era el de menor rendimiento por mensaje (0,5 compras cada 100
 // enviados en 1-17 oct). Reparto 50/50 por telefono con sal propia ("fu4:"),
 // independiente del A/D. Sin telefono (BSUID) -> F, fuera de la cuenta.
+function leerAutoPresent(valor) {
+  if (isPlainObject(valor)) return valor;
+  if (typeof valor === "string" && valor.trim().startsWith("{")) {
+    try { const o = JSON.parse(valor); return isPlainObject(o) ? o : {}; } catch { return {}; }
+  }
+  return {};
+}
+
 function brazoSeguimiento(phone) {
   const digits = String(phone || "").replace(/\D/g, "");
   if (!digits) return "F";

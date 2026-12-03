@@ -333,8 +333,9 @@ caso("K: lead solo con BSUID va en `recipient`", async () => {
   assert.ok(r.enviados.every((b) => b.recipient === "PE.948592654941065" && !("to" in b)));
 });
 caso("K: adopcion registrada con la variante (abx_present:<dia>:<resultado>:K:<conv>)", async () => {
-  assert.deepStrictEqual((await correrK()).kvPuts, ["abx_present:2026-11-17:completa:K:c1"]);
-  assert.deepStrictEqual((await correrK({ lookupMs: 20000 })).kvPuts, ["abx_present:2026-11-17:sin_tiempo:K:c1"]);
+  const sinPt1 = (r) => r.kvPuts.filter((k) => !k.startsWith("pt1_candidato:"));
+  assert.deepStrictEqual(sinPt1(await correrK()), ["abx_present:2026-11-17:completa:K:c1"]);
+  assert.deepStrictEqual(sinPt1(await correrK({ lookupMs: 20000 })), ["abx_present:2026-11-17:sin_tiempo:K:c1"]);
 });
 caso("K: el mensaje al agente avisa que NO lleva video ni antes/despues", async () => {
   const r = await correrK();
