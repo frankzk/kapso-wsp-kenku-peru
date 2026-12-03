@@ -724,6 +724,19 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
   enlazado 23% de los primeros turnos (mismo producto 428/428), boton web 20%
   (352/360). Falta: modo sombra sobre chats reales, cargar beneficios revisados
   y los 3 nodos del flujo (mostrar al usuario antes).
+  - Sombra sobre 400 conversaciones reales (03-dic): el codigo habria
+    atendido 135 (81 anuncio, 54 boton web), mismo producto que el agente en
+    135/135 y misma zona en 54/54.
+  - Beneficios aprobados por el dueno cargados el 03-dic (26 productos, 97% de
+    las presentaciones): docs/primer-turno-beneficios.json. Biotin y drenaje
+    con linea nueva; el resto, la linea que mas usaba el agente.
+  - Flujo (03-dic 09:23 Lima, lock 72876): loop-guard -[atender]->
+    auto-present (send-presentation, save_response_to auto_present) ->
+    auto-route (check-coverage) -[agente]-> sales-agent / -[presentado]->
+    fu-terminal. Prompt: seccion PRESENTACION AUTOMATICA y al final
+    {{vars.presentacion_auto}}. Interruptor todavia en off.
+  - Revertir: `pct: "off"` por autoAdmin (inmediato). Para quitar los nodos,
+    volver la arista atender de loop-guard a sales-agent.
 - **Biotin 10X (2026-12-03 08:57 Lima, lock 72867).** La ficha no tiene
   descripcion ni tags y el agente la presento para el cuero cabelludo; es una
   crema para la PIEL (rostro, brazos, piel no tapada por la ropa). Dato fijo en
