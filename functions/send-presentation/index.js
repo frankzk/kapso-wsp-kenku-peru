@@ -1121,6 +1121,10 @@ async function primerTurno(payload, ctx, env, execCtx, inicio, limite) {
           ...(r.vars || {}),
           presentacion_auto: `SI: el sistema ya le envio al cliente la presentacion completa de *${nombre}* (handle ${prod.handle};`
             + ` precio S/ ${prod.precio}), con saludo, fotos, beneficio, precio con promos 3x2 y 5x3 y la pregunta final con botones.${zonaTxt}`,
+          // Hora (epoch s) del ultimo mensaje del cliente que esta presentacion ya
+          // contesto. loop-guard la usa para no despertar al agente cuando lo unico
+          // que llego despues es "precio?" mientras el precio se estaba enviando.
+          presentacion_auto_ts: String(Math.floor(ultimo / 1000)),
         },
       };
     }

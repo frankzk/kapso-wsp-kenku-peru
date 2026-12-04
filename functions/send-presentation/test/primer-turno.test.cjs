@@ -83,6 +83,7 @@ caso("anuncio enlazado + saludo predeterminado: presenta sin modelo", async () =
   assert.strictEqual(r.vars.last_product_handle, HANDLE);
   assert.ok(r.vars.presentacion_auto.startsWith("SI: "), r.vars.presentacion_auto);
   assert.ok(/Lima o en provincia/.test(r.vars.presentacion_auto));
+  assert.ok(/^\d{10}$/.test(r.vars.presentacion_auto_ts), "hora del ultimo mensaje contestado");
   assert.ok(kv.has("pt1_lock:c1"), "deja candado contra duplicados");
 });
 caso("pidio precio: el saludo lo reconoce", async () => {

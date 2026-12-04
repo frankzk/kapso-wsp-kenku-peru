@@ -95,7 +95,25 @@ async function handleRequest(request, env = globalThis) {
     }
 
     const { risk, reasons } = detectLoopRisk(data?.data || []);
-    return decision(edges, risk, reasons, generation ? { followup_generation: generation } : {});
+    const genVars = generation ? { followup_generation: generation } : {};
+    // Precio que ya iba en camino: el cliente escribio "precio?" mientras el
+    // primer turno sin modelo le mandaba la presentacion (con el precio). Sin
+    // esto el agente gastaba un turno (~US$ 0,045) y le repetia los mismos
+    // botones (3 de 47 conversaciones del codigo el 04-dic). Va a "ya_respondido"
+    // (-> la espera fu-w1, con sus seguimientos); si el flujo no tiene esa
+    // salida, se atiende como siempre. La marca precio_ya_enviado le dice a
+    // check-coverage que ese mensaje ya esta contestado (si no, al vencer la
+    // espera lo devolveria al agente).
+    if (!risk && edges.includes("ya_respondido")) {
+      const visto = precioYaEnviado(data?.data || [], payload.execution_context?.vars || {});
+      if (visto) {
+        if (env?.KV) {
+          await env.KV.put(`precio_ya_enviado:${conversationId}:${visto}`, "1", { expirationTtl: 3 * 24 * 3600 });
+        }
+        return decisionA(edges, "ya_respondido", ["precio_ya_enviado"], genVars);
+      }
+    }
+    return decision(edges, risk, reasons, genVars);
   } catch (error) {
     return decision(edges, false, ["error:" + String(error?.message || error).slice(0, 120)]);
   }
@@ -154,6 +172,56 @@ function detectLoopRisk(messages) {
   return { risk: reasons.length > 0, reasons };
 }
 
+// Palabras de una pregunta que SOLO pide el precio ("Precio", "Cuanto cuesta",
+// "Cuanto esta el producto", "hola cual es el precio?"). Cualquier otra palabra
+// (envio, mayor, Arequipa, 2 frascos...) la deja para el agente.
+const PALABRAS_PRECIO = new Set(["precio", "precios", "costo", "costos", "cuanto", "valor"]);
+const RELLENO_PRECIO = new Set([
+  "hola", "buenas", "buenos", "buen", "dia", "dias", "tardes", "noches", "y", "el", "la", "los", "las",
+  "del", "de", "su", "sus", "producto", "cual", "es", "que", "me", "podria", "podrias", "puede", "puedes",
+  "dar", "decir", "pasar", "porfa", "por", "favor", "plis", "cuesta", "cuestan", "esta", "estan", "sale",
+  "vale", "a", "seria", "tiene", "info", "informacion", "x",
+]);
+const VENTANA_PRECIO_S = 90;
+
+function esSoloPrecio(texto) {
+  const palabras = normalizeText(texto).replace(/[^a-z0-9ñ ]/g, " ").split(" ").filter(Boolean);
+  if (!palabras.length || palabras.length > 8) return false;
+  return palabras.some((p) => PALABRAS_PRECIO.has(p))
+    && palabras.every((p) => PALABRAS_PRECIO.has(p) || RELLENO_PRECIO.has(p));
+}
+
+// Devuelve el id del ultimo entrante si TODO lo que el cliente escribio despues
+// de lo que contesto el primer turno sin modelo (vars.presentacion_auto_ts) es
+// una pregunta de solo precio y llego a mas tardar 90 s despues del mensaje con
+// el precio de esa presentacion. Si no, null (se atiende).
+function precioYaEnviado(messages, vars) {
+  if (!String(vars.presentacion_auto || "").startsWith("SI")) return null;
+  if (String(vars.stage || "").toLowerCase() !== "producto_mostrado") return null;
+  const desde = Number(vars.presentacion_auto_ts);
+  if (!Number.isFinite(desde) || desde <= 0) return null;
+  const ts = (m) => Number(m?.timestamp || 0);
+  const nuevos = messages.filter((m) => m?.kapso?.direction === "inbound" && ts(m) > desde);
+  if (!nuevos.length) return null;
+  const conPrecio = messages
+    .filter((m) => m?.kapso?.direction === "outbound" && ts(m) > desde
+      && /s\/ ?\d/.test(normalizeText(m?.kapso?.content || m?.text?.body || "")))
+    .map(ts);
+  if (!conPrecio.length) return null;
+  const horaPrecio = Math.max(...conPrecio);
+  for (const m of nuevos) {
+    if (m?.type && m.type !== "text") return null;
+    if (!esSoloPrecio(m?.kapso?.content || m?.text?.body || "")) return null;
+    if (ts(m) > horaPrecio + VENTANA_PRECIO_S) return null;
+  }
+  const ultimo = nuevos.reduce((a, b) => (ts(b) >= ts(a) ? b : a));
+  return String(ultimo.id || ultimo.timestamp || "");
+}
+
+function decisionA(edges, edge, reasons, extraVars = {}) {
+  return json({ next_edge: edge, loop_risk: false, reasons, vars: { loop_risk: false, ...extraVars } });
+}
+
 function decision(edges, risk, reasons, extraVars = {}) {
   const target = risk ? "silencio" : "atender";
   const nextEdge = edges.includes(target) ? target : (edges[0] || target);
@@ -188,4 +256,4 @@ function json(body) {
   return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json; charset=utf-8" } });
 }
 
-globalThis.__kenkuLoopGuard = { handler, handleRequest, detectLoopRisk, normalizeText };
+globalThis.__kenkuLoopGuard = { handler, handleRequest, detectLoopRisk, normalizeText, precioYaEnviado, esSoloPrecio };

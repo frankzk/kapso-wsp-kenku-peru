@@ -42,6 +42,14 @@ caso("una pregunta real SIEMPRE vuelve al agente", async () => {
   const env = ENV();
   for (let i = 0; i < 4; i += 1) assert.strictEqual(await ruta(env), "respondio");
 });
+caso("precio ya enviado (marca de loop-guard): no vuelve al agente; sin marca, si", async () => {
+  historial = [msg("outbound", 100, "text", "queda en *S/ 149*"), msg("inbound", 200, "text", "Precio", "mP")];
+  const env = ENV();
+  assert.strictEqual(await ruta(env), "respondio");
+  await env.KV.put("precio_ya_enviado:c1:mP", "1");
+  assert.strictEqual(await ruta(env), "seguir");
+  assert.strictEqual(await ruta(env, ["respondio", "timeout"]), "timeout", "al vencer la espera sigue la escalera");
+});
 caso("audio o imagen: siempre al agente (pueden traer contenido)", async () => {
   for (const tipo of ["audio", "image"]) {
     historial = [msg("outbound", 100, "text", "x"), msg("inbound", 200, tipo, "")];

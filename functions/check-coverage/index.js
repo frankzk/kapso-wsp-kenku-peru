@@ -548,6 +548,9 @@ async function hasLiveUnansweredInbound(payload, env) {
     // contesta el dashboard): no es un cliente esperando respuesta.
     if (lastInbound > lastOutbound && isShalomPaymentButton(lastInboundText)) return false;
     if (lastInbound <= lastOutbound) return false;
+    // "precio?" que llego mientras el primer turno sin modelo enviaba el precio:
+    // loop-guard ya lo dio por contestado (marca precio_ya_enviado, misma clave).
+    if (env?.KV && await env.KV.get(`precio_ya_enviado:${conversationId}:${lastInboundMsg?.id || lastInbound}`)) return false;
     // Cierre trivial (sticker, reaccion, "ok gracias", 👍) que el agente ya vio
     // y decidio no contestar. Sin esto, fu-terminal lo devolvia al agente, el
     // agente volvia a callar, y a la 5a vuelta loop-guard cortaba con

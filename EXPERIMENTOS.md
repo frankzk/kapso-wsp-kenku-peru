@@ -761,6 +761,18 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
     los del codigo manda otro mensaje en menos de 1 min y ese turno lo atiende
     el agente (~US$ 0,10). Respondieron despues 55% vs 35%. 1 falla ajena
     (timeout de init-customer).
+  - **"precio?" durante la presentacion (04-dic ~11:00 Lima, lock 73699).**
+    De los 12 clientes del codigo que escribieron <1 min despues, 9 avanzaban
+    (tocaron "Lima" / "1 unidad", dieron su distrito): ese turno es venta
+    normal y sigue con el agente. 3 eran "Precio" / "Cuanto cuesta" escritos
+    mientras se enviaba el precio: el agente gastaba ~US$ 0,045 y le repetia los
+    mismos botones. Ahora send-presentation guarda `presentacion_auto_ts` y
+    loop-guard, si todo lo nuevo es solo una pregunta de precio y llego hasta
+    90 s despues del mensaje con el precio, sale por `ya_respondido` (-> espera
+    fu-w1, con sus seguimientos) y deja `precio_ya_enviado:<conv>:<msg>` para
+    que check-coverage no lo devuelva al agente al vencer la espera. Revertir:
+    borrar la arista ya_respondido de loop-guard (sin ella loop-guard atiende
+    como antes).
   - **Medicion de D (vars de send_presentation):** 549 presentaciones del
     agente desde el 03-dic 13:17Z; Kapso aplico las vars en 546, el agente
     llamo guardar_estado despues en 0 y fue directo a complete_task en 530.
