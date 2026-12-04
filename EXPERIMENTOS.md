@@ -737,6 +737,26 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
     {{vars.presentacion_auto}}. Interruptor todavia en off.
   - Revertir: `pct: "off"` por autoAdmin (inmediato). Para quitar los nodos,
     volver la arista atender de loop-guard a sales-agent.
+  - **Encendido al 20% (03-dic) — primeras 12 h:** 52 conversaciones por
+    codigo a US$ 0,049 contra 192 del control a US$ 0,091 (-47% por
+    conversacion); respondieron 52% vs 49%; pedidos 0 vs 3 (muy pocos para
+    leer nada); 0 ejecuciones fallidas; presentacion en 6-19 s. Esa lectura NO
+    es simetrica: el control incluia chats que el codigo nunca habria tomado
+    (sin beneficio, agotados, mensajes con contenido propio).
+  - **50% y medicion de PEDIDOS (04-dic 00:12 Lima, deploy 02:18).** Ahora los
+    dos grupos pasan los MISMOS filtros (producto, precio unico, verificacion,
+    beneficio revisado) ANTES del sorteo; recien ahi se sortea y se registra el
+    lead por telefono, una vez (`pt1p:<9>` con la hora y `pt1t:<dia>:<grupo>:
+    <caso>:<9>`, TTL 90 dias). Lectura: `campaign-report` `only=pt1` cruza por
+    celular TODOS los pedidos de Woo (bot, asesora, web), no cancelados,
+    posteriores al lead y dentro de 7 dias; separa `maduros` (leads con sus 7
+    dias cumplidos, es lo que decide, con zCorregida) y `porCaso`
+    (anuncio/web/organico). La medicion cuenta desde el 04-dic; la primera
+    lectura madura es el 12-dic. Como el codigo ademas cuesta ~47% menos,
+    empatar en pedidos ya alcanza para dejarlo al 100%.
+  - campaign-report tambien acepta la API key de Kapso del proyecto como
+    `key` (la del secreto, no la de `kapso_key`); el secreto KAPSO_API_KEY de
+    campaign-report quedo igual al de send-presentation.
 - **Biotin 10X (2026-12-03 08:57 Lima, lock 72867).** La ficha no tiene
   descripcion ni tags y el agente la presento para el cuero cabelludo; es una
   crema para la PIEL (rostro, brazos, piel no tapada por la ropa). Dato fijo en

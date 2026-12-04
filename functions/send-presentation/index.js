@@ -975,6 +975,25 @@ async function ptAnotar(env, ctx, motivo) {
 // la ultima). El primer turno sin modelo usa unicamente pt1_beneficio, que se
 // carga REVISADA con autoAdmin: una linea inventada no puede quedar fija (paso
 // el 2026-12-03 con Biotin 10X, presentada como para el cabello y es para la piel).
+// Registro para medir PEDIDOS por grupo (campaign-report only=pt1). Un lead por
+// telefono: el primer sorteo manda (no se pisa). pt1p:<9 digitos> sirve para
+// cruzar un pedido con su lead; pt1t:<dia>:<grupo>:<caso>:<9 digitos> para contar
+// leads por dia, grupo y caso con kv.list (sin un kv.get por lead).
+async function ptRegistrarLead(env, ctx, digits, grupo, caso, handle) {
+  try {
+    const kv = env.KV || globalThis.KV;
+    const nueve = String(digits || "").slice(-9);
+    if (!kv || nueve.length !== 9) return;
+    const clave = `pt1p:${nueve}`;
+    if (await kv.get(clave)) return;
+    const at = new Date(deps.ahora()).toISOString();
+    const dia = new Date(deps.ahora() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const ttl = { expirationTtl: 90 * 24 * 3600 };
+    await kv.put(clave, JSON.stringify({ grupo, at, dia, caso, handle, conversationId: ctx.conversationId }), ttl);
+    await kv.put(`pt1t:${dia}:${grupo}:${caso || "?"}:${nueve}`, "1", ttl);
+  } catch { /* best effort: no puede romper el turno */ }
+}
+
 async function recordarBeneficio(env, handle, beneficio) {
   try {
     const kv = env.KV || globalThis.KV;
@@ -1033,10 +1052,6 @@ async function primerTurno(payload, ctx, env, execCtx, inicio, limite) {
     }
 
     const digits = String(ctx.to || "").replace(/\D/g, "");
-    if (!simular && ptBucket(digits || ctx.conversationId) >= pct) {
-      await ptAnotar(env, ctx, `control_${caso}`);
-      return no("fuera_del_porcentaje", { caso });
-    }
 
     const contacto = entrantes.map((m) => m?.kapso?.contact_name).find(Boolean) || payload.whatsapp_context?.conversation?.contact_name;
     const nombreCliente = ptNombre(vars, contacto);
@@ -1063,15 +1078,29 @@ async function primerTurno(payload, ctx, env, execCtx, inicio, limite) {
         return true;
       },
     };
+    // ELEGIBILIDAD, igual para los dos grupos y ANTES del sorteo (2026-12-04):
+    // asi el grupo de control son chats que el codigo SI habria atendido y la
+    // comparacion de pedidos es pareja. Antes se sorteaba primero y solo el
+    // grupo del codigo pasaba estos filtros (contenido propio, agotado, sin linea).
+    const lookupPrevio = await invocar(PRODUCT_LOOKUP_FN, { product: handle, message: handle }, ctx.apiKey);
+    const precioPrevio = precioUnico(lookupPrevio);
+    if (!precioPrevio.ok) return no(precioPrevio.reason, { caso, ...(simular ? { dryRun: true } : {}) });
+    const motivoPrevio = auto.verificar(lookupPrevio);
+    if (motivoPrevio) return no(motivoPrevio, { caso, ...(simular ? { dryRun: true } : {}) });
+    const beneficioPrevio = await auto.beneficioDe(lookupPrevio.product.handle);
+    if (!beneficioPrevio || beneficioConPrecio(beneficioPrevio)) return no("sin_beneficio", { caso, ...(simular ? { dryRun: true } : {}) });
+
     if (simular) {
       // Sombra: todo menos enviar. Sirve para revisar una conversacion real.
-      const lookup = await invocar(PRODUCT_LOOKUP_FN, { product: handle, message: handle }, ctx.apiKey);
-      const precio = precioUnico(lookup);
-      if (!precio.ok) return no(precio.reason, { dryRun: true, caso });
-      const motivo = auto.verificar(lookup);
-      const beneficio = await auto.beneficioDe(lookup.product.handle);
-      return { ok: false, auto: true, dryRun: true, caso, reason: motivo || (beneficio ? "presentaria" : "sin_beneficio"),
-        handle: lookup.product.handle, saludo, beneficio: beneficio || null, ubicacion };
+      return { ok: false, auto: true, dryRun: true, caso, reason: "presentaria",
+        handle: lookupPrevio.product.handle, saludo, beneficio: beneficioPrevio, ubicacion };
+    }
+
+    const grupo = ptBucket(digits || ctx.conversationId) < pct ? "codigo" : "control";
+    await ptRegistrarLead(env, ctx, digits, grupo, caso, lookupPrevio.product.handle);
+    if (grupo === "control") {
+      await ptAnotar(env, ctx, `control_${caso}`);
+      return no("fuera_del_porcentaje", { caso });
     }
 
     const res = await presentar({ product: handle, saludo, ...(ubicacion ? { ubicacion } : {}) }, ctx, env, execCtx, inicio, limite, auto);

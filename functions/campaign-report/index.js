@@ -52,6 +52,11 @@ async function handleRequest(request, env = globalThis) {
   // params: storeBackend=woocommerce|shopify sirve para probar la otra tienda sin cambiar el secreto.
   const config = getConfig(env, params);
 
+  // La API key de Kapso del proyecto (la del secreto, ANTES del fallback de abajo)
+  // tambien autoriza: quien la tiene ya controla todo el proyecto. Permite leer
+  // los reportes por API sin conocer la dashboard key.
+  const envKapsoKey = config.kapsoApiKey || "";
+
   // Fallback: permitir pasar la Kapso API key por parametro (kapso_key) cuando el
   // env del worker no la expone. Solo util para quien ya tiene la dashboard key.
   if (!config.kapsoApiKey && params.kapso_key) config.kapsoApiKey = String(params.kapso_key);
@@ -60,7 +65,8 @@ async function handleRequest(request, env = globalThis) {
   // bloquear por defecto (no exponer ventas por accidente).
   const provided = params.key || request.headers.get("x-dashboard-key") || "";
   const authorized = (config.dashboardKey && provided === config.dashboardKey)
-    || (config.internalKey && provided === config.internalKey);
+    || (config.internalKey && provided === config.internalKey)
+    || (envKapsoKey && provided === envKapsoKey);
   if (!authorized) {
     const body = wantsJson
       ? json({ error: "unauthorized" }, 401)
@@ -115,6 +121,14 @@ async function handleRequest(request, env = globalThis) {
         + " K = prueba T11 (ficha compacta de 2 mensajes; solo leads de anuncio con telefono):"
         + " se compara en pruebaK contra la D DE ANUNCIO, nunca contra la D entera.",
     }, 200);
+  }
+
+  // Primer turno sin modelo (send-presentation): pedidos por grupo, codigo vs
+  // control, cruzados por TELEFONO con todos los pedidos de Woo (bot, asesora y
+  // web). Medicion simetrica desde el 2026-12-04: los dos grupos pasan los
+  // mismos filtros antes del sorteo (ver ptRegistrarLead en send-presentation).
+  if (params.only === "pt1") {
+    return json(await fetchPrimerTurno(env, config, params), 200);
   }
 
   // Modo ligero SOLO ventas por anuncio (sin Meta, que tumba el reporte completo
@@ -1827,6 +1841,133 @@ function resumenPruebaK(ab) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Primer turno sin modelo: pedidos por grupo (only=pt1)
+// ---------------------------------------------------------------------------
+// send-presentation escribe, una vez por telefono, pt1t:<dia>:<grupo>:<caso>:<9>
+// (para contar con kv.list) y pt1p:<9> = {grupo, at, dia, caso, ...} (para la
+// hora exacta del lead). Un pedido cuenta para su lead si es del mismo celular,
+// no esta cancelado, es POSTERIOR al lead (a la hora) y cae dentro de los 7 dias.
+// "maduros" = leads que ya cumplieron sus 7 dias: es la lectura que decide; la de
+// todos los leads subestima la tasa de los mas nuevos (igual en los dos grupos).
+const PT1_INICIO = "2026-12-04";
+const PT1_VENTANA_MS = 7 * 24 * 3600 * 1000;
+
+async function fetchPrimerTurno(env, config, params, ahora = Date.now()) {
+  const kv = env.KV || globalThis.KV;
+  if (!kv) return { ok: false, error: "sin KV" };
+  const base = resolveRange(params);
+  const since = base.since < PT1_INICIO ? PT1_INICIO : base.since;
+  const until = base.until < since ? since : base.until;
+  const hoy = limaDay(new Date(ahora).toISOString());
+  const corteMaduro = limaDay(new Date(ahora - PT1_VENTANA_MS - 24 * 3600 * 1000).toISOString());
+
+  const leads = new Map(); // nueve -> {grupo, caso, dia}
+  let cursor;
+  for (let page = 0; page < 50; page += 1) {
+    const list = await kv.list({ prefix: "pt1t:", cursor, limit: 1000 });
+    for (const entry of list.keys || []) {
+      const [, dia, grupo, caso, nueve] = String(entry.name || "").split(":");
+      if (!dia || !nueve || dia < since || dia > until) continue;
+      if (grupo !== "codigo" && grupo !== "control") continue;
+      if (!leads.has(nueve)) leads.set(nueve, { grupo, caso: caso || "?", dia });
+    }
+    if (list.list_complete || !list.cursor) break;
+    cursor = list.cursor;
+  }
+
+  // Pedidos desde el inicio del rango hasta 7 dias despues de su fin (o hoy).
+  let hastaPedidos = until;
+  for (let i = 0; i < 8 && hastaPedidos < hoy; i += 1) hastaPedidos = addDayStr(hastaPedidos);
+  let pedidos = [];
+  let nota = null;
+  try {
+    pedidos = (await fetchWooOrders(config, { since, until: hastaPedidos, ...limaWindowIso(since, hastaPedidos) })).orders;
+  } catch (error) {
+    nota = `no se pudieron leer los pedidos: ${safeError(error)}`;
+  }
+  const candidatos = [];
+  let cancelados = 0;
+  for (const o of pedidos) {
+    const nueve = String(o.phone || "").replace(/\D/g, "").slice(-9);
+    if (nueve.length !== 9 || !leads.has(nueve) || !o.createdAt) continue;
+    if (o.cancelled) { cancelados += 1; continue; }
+    candidatos.push({ o, nueve });
+  }
+  // La hora exacta del lead (pt1p) solo para los telefonos con pedido.
+  const horaDe = new Map();
+  const tels = [...new Set(candidatos.map((c) => c.nueve))];
+  for (let i = 0; i < tels.length; i += 25) {
+    const tanda = tels.slice(i, i + 25);
+    const vals = await Promise.all(tanda.map((n) => kv.get(`pt1p:${n}`).catch(() => null)));
+    tanda.forEach((n, j) => {
+      try { const v = JSON.parse(vals[j] || "null"); if (v?.at) horaDe.set(n, v.at); } catch { /* sin hora */ }
+    });
+  }
+
+  const celda = () => ({ leads: 0, leadsConPedido: 0, pedidos: 0, pedidosBot: 0, revenue: 0 });
+  const grupos = { codigo: celda(), control: celda() };
+  const maduros = { codigo: celda(), control: celda() };
+  const porCaso = {};
+  const conPedido = new Set();
+  const detalle = [];
+  for (const [nueve, l] of leads) {
+    grupos[l.grupo].leads += 1;
+    if (l.dia <= corteMaduro) maduros[l.grupo].leads += 1;
+    porCaso[l.caso] = porCaso[l.caso] || { codigo: celda(), control: celda() };
+    porCaso[l.caso][l.grupo].leads += 1;
+  }
+  for (const { o, nueve } of candidatos) {
+    const l = leads.get(nueve);
+    const at = horaDe.get(nueve);
+    const desde = at ? Date.parse(at) : Date.parse(`${l.dia}T05:00:00Z`);
+    const t = Date.parse(o.createdAt);
+    if (!(t >= desde && t <= desde + PT1_VENTANA_MS)) continue;
+    const bot = o.attrs?.source === "whatsapp-bot";
+    const celdas = [grupos[l.grupo], porCaso[l.caso][l.grupo]];
+    if (l.dia <= corteMaduro) celdas.push(maduros[l.grupo]);
+    const primero = !conPedido.has(nueve);
+    conPedido.add(nueve);
+    for (const c of celdas) {
+      c.pedidos += 1;
+      if (bot) c.pedidosBot += 1;
+      c.revenue += Number(o.originalTotal || 0);
+      if (primero) c.leadsConPedido += 1;
+    }
+    detalle.push({ pedido: o.name, grupo: l.grupo, caso: l.caso, diaLead: l.dia, dia: limaDay(o.createdAt), bot, total: round2(Number(o.originalTotal || 0)) });
+  }
+  const cerrar = (c) => ({
+    ...c,
+    revenue: round2(c.revenue),
+    tasa: c.leads ? round2(c.leadsConPedido / c.leads) : null,
+    revenuePorLead: c.leads ? round2(c.revenue / c.leads) : null,
+  });
+  const comparar = (g) => {
+    const a = { leads: g.control.leads, orders: g.control.leadsConPedido };
+    const b = { leads: g.codigo.leads, orders: g.codigo.leadsConPedido };
+    return {
+      control: cerrar(g.control),
+      codigo: cerrar(g.codigo),
+      lift: (a.leads && b.leads && a.orders) ? round2((b.orders / b.leads) / (a.orders / a.leads) - 1) : null,
+      ...(zDosProporciones(a, b) || {}),
+    };
+  };
+  return {
+    ok: true,
+    range: { since, until, pedidosHasta: hastaPedidos },
+    todos: comparar(grupos),
+    maduros: { corte: corteMaduro, ...comparar(maduros) },
+    porCaso: Object.fromEntries(Object.entries(porCaso).map(([k, g]) => [k, comparar(g)])),
+    pedidosCanceladosDeLeads: cancelados,
+    ...(nota ? { nota } : {}),
+    detalle,
+    note: "Un lead por telefono; pedido = cualquier pedido de Woo (bot, asesora o web) del mismo celular,"
+      + " no cancelado, dentro de los 7 dias siguientes al lead. Decide `maduros` (leads con sus 7 dias"
+      + " cumplidos) con zCorregida (|z| >= 1,96). El codigo tambien baja el costo del modelo (~47% por"
+      + " conversacion), asi que empatar en pedidos ya es ganar.",
+  };
+}
+
 // z de dos proporciones, y la misma dividida por 1,51: las tasas diarias de este
 // proyecto estan 2,28x sobredispersas respecto de la binomial (EXPERIMENTOS.md),
 // asi que la z binomial sola sobreestima la significancia. Decidir con la
@@ -1842,4 +1983,4 @@ function zDosProporciones(a, b) {
   return { z: round2(z), zCorregida: round2(z / 1.51) };
 }
 
-globalThis.__kenkuCampaignReport = { buildReport, buildConversion, buildTelegramSummary, fetchOrderAggregates, fetchBotOrders, fetchMetaInsights, fetchConversationStats, handleRequest, handler, resolveRange, normalizeWooOrder, shopifyPart, getConfig, resumenPruebaK };
+globalThis.__kenkuCampaignReport = { buildReport, buildConversion, buildTelegramSummary, fetchOrderAggregates, fetchBotOrders, fetchMetaInsights, fetchConversationStats, handleRequest, handler, resolveRange, normalizeWooOrder, shopifyPart, getConfig, resumenPruebaK, fetchPrimerTurno };

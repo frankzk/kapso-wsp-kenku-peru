@@ -211,6 +211,44 @@ caso("sombra: mira la conversacion como estaba antes de nuestro primer mensaje y
   assert.strictEqual(r.ok, false, "la sombra nunca cuenta como presentado");
   assert.strictEqual(enviados.length, 0); assert.ok(!kv.has("pt1_lock:c1"));
 });
+caso("medicion: el control pasa los MISMOS filtros que el codigo antes del sorteo", async () => {
+  // Telefono que cae fuera del porcentaje con pct=1 (casi todos).
+  const fuera = P.ptBucket(TEL) >= 1;
+  assert.ok(fuera, "el telefono de prueba debe caer fuera con pct=1");
+  const hola = [entrante("¡Hola! Quiero más información", { referral: true })];
+  mock({ mensajes: hola, pct: "1", beneficio: null });
+  let r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.reason, "sin_beneficio", "sin linea no cuenta como control");
+  mock({ mensajes: [entrante("¡Hola! Quiero más información", { referral: true }), entrante("soy de Arequipa, hacen envios?", { hace: 1 })], pct: "1" });
+  r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.reason, "mensaje_con_contenido", "con contenido propio no cuenta como control");
+  mock({ mensajes: hola, pct: "1", lookup: producto({ outOfStock: true }) });
+  r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.reason, "agotado");
+  assert.ok(![...kv.keys()].some((k) => k.startsWith("pt1p:")), "ninguno de esos queda registrado como lead");
+});
+caso("medicion: registra el lead por telefono con su grupo, una sola vez", async () => {
+  const hola = [entrante("¡Hola! Quiero más información", { referral: true })];
+  mock({ mensajes: hola, pct: "1" });
+  let r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.reason, "fuera_del_porcentaje");
+  const nueve = TEL.slice(-9);
+  const lead = JSON.parse(kv.get(`pt1p:${nueve}`));
+  assert.strictEqual(lead.grupo, "control"); assert.strictEqual(lead.caso, "anuncio"); assert.strictEqual(lead.handle, HANDLE);
+  assert.ok([...kv.keys()].some((k) => k.startsWith("pt1t:") && k.endsWith(`:control:anuncio:${nueve}`)));
+  assert.strictEqual(enviados.length, 0, "al control no se le envia nada");
+  // segunda vez, ahora en el grupo del codigo: no se pisa el primer sorteo
+  kv.set("pt1_pct", "100");
+  r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(JSON.parse(kv.get(`pt1p:${nueve}`)).grupo, "control");
+});
+caso("medicion: en el grupo del codigo queda registrado como codigo", async () => {
+  mock({ mensajes: [entrante("¡Hola! Quiero más información", { referral: true })], pct: "100" });
+  const r = await nodo({ vars: DE_ANUNCIO });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(JSON.parse(kv.get(`pt1p:${TEL.slice(-9)}`)).grupo, "codigo");
+});
 caso("lecturas del mensaje: boton de la web, nombre y palabras propias", () => {
   const w = P.ptLeerWeb("Hola, quiero pedir X. Soy de Ica / Chincha / Pueblo Nuevo. https://kenku.pe/products/pulsera-magn%C3%A9tica?variant=1");
   assert.deepStrictEqual(w, { handle: "pulsera-magnética", ubicacion: "Ica / Chincha / Pueblo Nuevo" });
