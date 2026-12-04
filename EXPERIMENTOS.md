@@ -754,6 +754,18 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
     (anuncio/web/organico). La medicion cuenta desde el 04-dic; la primera
     lectura madura es el 12-dic. Como el codigo ademas cuesta ~47% menos,
     empatar en pedidos ya alcanza para dejarlo al 100%.
+  - **Chequeo 04-dic 09:23 Lima (9 h al 50%):** leads 44 codigo / 56 control
+    (anuncio 9/17, web 35/39; los organicos no entran: no pasan los filtros).
+    Pedidos 5 vs 5 (11% vs 9%, zCorregida 0,27: nada todavia). Costo por
+    conversacion US$ 0,080 codigo vs 0,102 control (-22%, no -47%): el 25% de
+    los del codigo manda otro mensaje en menos de 1 min y ese turno lo atiende
+    el agente (~US$ 0,10). Respondieron despues 55% vs 35%. 1 falla ajena
+    (timeout de init-customer).
+  - **Medicion de D (vars de send_presentation):** 549 presentaciones del
+    agente desde el 03-dic 13:17Z; Kapso aplico las vars en 546, el agente
+    llamo guardar_estado despues en 0 y fue directo a complete_task en 530.
+    Primer turno atendido por el agente: US$ 0,049 / 4,3 llamadas -> 0,042 /
+    3,8 (-15%; conservador, porque el codigo se queda con los turnos faciles).
   - campaign-report tambien acepta la API key de Kapso del proyecto como
     `key` (la del secreto, no la de `kapso_key`); el secreto KAPSO_API_KEY de
     campaign-report quedo igual al de send-presentation.
