@@ -33,6 +33,7 @@
 const PRODUCT_LOOKUP_FN = "21cd24f1-ed57-4303-988c-043bf4bc8069";
 const MEDIA_LOOKUP_FN = "d4e6365e-4736-4e92-872a-259adb6634f2";
 const CHECK_COVERAGE_FN = "05a6107d-6488-4bb3-8088-9f2fce140b5e";
+const SAVE_ORDER_STATE_FN = "f181c01f-ec3e-4669-af09-54a15a749701";
 const KAPSO = "https://api.kapso.ai";
 
 // D = presentacion por esta funcion (al 100% desde el 2026-10-25). K = la ficha
@@ -892,6 +893,97 @@ function json(body, status = 200) {
 // linea guardada, el caso va al agente.
 // ---------------------------------------------------------------------------
 const PT_KV_PCT = "pt1_pct";
+const PT_KV_ZONA = "pt2_zona";
+
+// ---------------------------------------------------------------------------
+// Fase 1 del segundo turno sin modelo (2026-12-07): el boton "Lima" / "Provincia"
+// de la pregunta final de la presentacion. El agente contestaba casi siempre lo
+// mismo (38/46 y 48/58 del 2 al 4-dic) a US$ 0,033-0,047 por toque y en ~14 s.
+// Aca sale fijo, guarda lo mismo que guardaba el agente (save-order-state con
+// region/provincia Lima; stage datos_envio y el recordatorio) y el flujo sigue
+// a la espera de seguimientos (auto-route -> presentado). Lo que el cliente
+// escriba despues (su distrito, una duda) lo atiende el agente como siempre.
+// Interruptor KV pt2_zona ("on"/"off", por autoAdmin). Ante cualquier duda
+// devuelve null y atiende el agente.
+// ---------------------------------------------------------------------------
+const ZONA_RESPUESTAS = {
+  lima: {
+    texto: (n) => `¡Genial${n ? `, ${n}` : ""}! 🙌 ¿A qué *distrito* de Lima sería la entrega?`,
+    hint: "quedaste por decirme tu distrito en Lima",
+    estado: { region: "Lima", provincia: "Lima" },
+    nota: "El cliente toco *Lima* y el sistema ya le pregunto a que distrito de Lima seria la entrega (region y provincia Lima ya guardadas).",
+  },
+  provincia: {
+    texto: (n) => `¡Perfecto${n ? `, ${n}` : ""}! 🙌 ¿De qué *distrito* y *provincia* nos escribes? Así te confirmo la forma de entrega exacta 😊`,
+    hint: "quedaste por decirme tu distrito y provincia",
+    estado: null,
+    nota: "El cliente toco *Provincia* y el sistema ya le pregunto su distrito y provincia.",
+  },
+};
+
+function ptBotonZona(m) {
+  const t = String(m?.interactive?.button_reply?.title || m?.button?.text || "").trim().toLowerCase();
+  if (m?.type !== "interactive" && m?.type !== "button") return null;
+  return t === "lima" || t === "provincia" ? t : null;
+}
+
+function ptEsPreguntaZona(m) {
+  if (m?.kapso?.direction !== "outbound" || m?.type !== "interactive") return false;
+  const titulos = (m?.interactive?.action?.buttons || []).map((b) => String(b?.reply?.title || "").trim().toLowerCase());
+  return titulos.includes("lima") && titulos.includes("provincia");
+}
+
+async function botonZona(payload, ctx, env) {
+  try {
+    const vars = ctx.vars;
+    // Sin red ni KV mientras no haya un toque de Lima/Provincia pendiente.
+    if (!/^Selected: (Lima|Provincia)$/i.test(String(vars.last_user_input || "").trim())) return null;
+    if (String(vars.stage || "").toLowerCase() !== "producto_mostrado") return null;
+    if (!ctx.apiKey || !ctx.phoneNumberId || !ctx.conversationId || !(ctx.to || ctx.bsuid)) return null;
+    const kv = env.KV || globalThis.KV;
+    if (!kv || String((await kv.get(PT_KV_ZONA)) || "off").trim().toLowerCase() !== "on") return null;
+
+    const mensajes = await ptHistorial(ctx);
+    if (!mensajes?.length) return null;
+    const orden = [...mensajes].sort((a, b) => Number(b?.timestamp || 0) - Number(a?.timestamp || 0));
+    // Lo ultimo de la conversacion tiene que ser el toque, y justo antes la
+    // pregunta con los botones Lima/Provincia (nada en el medio).
+    const [ultimo, previo] = orden;
+    const boton = ultimo?.kapso?.direction === "inbound" ? ptBotonZona(ultimo) : null;
+    if (!boton || !ptEsPreguntaZona(previo)) return null;
+
+    const r = ZONA_RESPUESTAS[boton];
+    const contacto = ultimo?.kapso?.contact_name || payload.whatsapp_context?.conversation?.contact_name;
+    const texto = r.texto(ptNombre(vars, contacto));
+    const env1 = await enviar({ paso: `zona_${boton}`, tipo: "text", body: { body: texto } }, ctx);
+    if (!env1.ok) {
+      await ptAnotar(env, ctx, `zona_fallo_${boton}`);
+      return null;
+    }
+    let orderVars = {};
+    if (r.estado) {
+      const tel = String(ctx.to || "").replace(/\D/g, "");
+      const res = await invocar(SAVE_ORDER_STATE_FN, {
+        conversationId: ctx.conversationId, ...r.estado, ...(tel ? { phone: tel } : {}),
+      }, ctx.apiKey);
+      if (isPlainObject(res?.vars)) orderVars = res.vars;
+    }
+    await ptAnotar(env, ctx, `zona_${boton}`);
+    const previa = String(vars.presentacion_auto || "");
+    return {
+      ok: true, auto: true, caso: `boton_${boton}`, enviados: [`zona_${boton}`],
+      vars: {
+        ...orderVars,
+        stage: "datos_envio",
+        followup_hint: r.hint,
+        ...(previa.startsWith("SI") || previa.startsWith("PARCIAL") ? { presentacion_auto: `${previa} ${r.nota}` } : {}),
+        boton_auto: r.nota,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
 const PT_VENTANA_MS = 15 * 60 * 1000;
 const PT_MAX_MENSAJES = 3;
 const PT_GENERICAS = new Set(("hola holaa ola buenas buenos buen dia dias tardes tarde noches noche quiero quisiera deseo"
@@ -1007,7 +1099,9 @@ async function primerTurno(payload, ctx, env, execCtx, inicio, limite) {
   try {
     const vars = ctx.vars;
     // Sin red: en los turnos siguientes esto corta en milisegundos.
-    if (vars.presentacion_auto) return { ok: false, auto: true, reason: "ya_evaluado" };
+    if (vars.presentacion_auto) {
+      return (await botonZona(payload, ctx, env)) || { ok: false, auto: true, reason: "ya_evaluado" };
+    }
     if (String(vars.stage || "explorando").toLowerCase() !== "explorando") return no("no_es_primer_turno");
     if (vars.recent_order_name) return no("postventa");
     if (String(vars.ab_variant || "").toUpperCase() !== "D") return no("variante");
@@ -1181,10 +1275,16 @@ async function autoAdmin(admin, env, ctx) {
       out.candidatos[handle] = await kv.get(`pt1_candidato:${handle}`);
     }
   }
+  if (admin.zona !== undefined) {
+    const v = String(admin.zona).trim().toLowerCase();
+    if (v !== "on" && v !== "off") return { ok: false, reason: "zona_invalida" };
+    await kv.put(PT_KV_ZONA, v);
+  }
   out.pct = (await kv.get(PT_KV_PCT)) || "off";
+  out.zona = (await kv.get(PT_KV_ZONA)) || "off";
   return out;
 }
 
 globalThis.__kenkuSendPresentation = {
-  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps, varsDePresentacion, articulo, recortarNombre, primerTurno, esLlamadaDeNodo, ptLeerWeb, ptPalabrasPropias, ptNombre, ptBucket, autoAdmin,
+  handler, handleRequest, armarSecuencia, conversacionPaga, parseUbicacion, leerCobertura, preguntaPromo, lineaPrecio, partesPrecio, pieFicha, precioUnico, unidadDe, nombreCorto, sanitize, deps, varsDePresentacion, articulo, recortarNombre, primerTurno, esLlamadaDeNodo, ptLeerWeb, ptPalabrasPropias, ptNombre, ptBucket, autoAdmin, botonZona,
 };

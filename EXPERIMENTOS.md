@@ -778,6 +778,14 @@ de las llamadas sin cache (son 4x mas caras y se llevan 2/3 del gasto).
     llamo guardar_estado despues en 0 y fue directo a complete_task en 530.
     Primer turno atendido por el agente: US$ 0,049 / 4,3 llamadas -> 0,042 /
     3,8 (-15%; conservador, porque el codigo se queda con los turnos faciles).
+  - **Segundo turno sin modelo, fase 1 (07-dic 15:37 Lima):** el boton
+    "Lima"/"Provincia" de la pregunta final lo contesta send-presentation (nodo
+    auto-present) con texto fijo; guarda lo mismo que el agente (save-order-state
+    region/provincia Lima, stage datos_envio, followup_hint) y sigue a la espera
+    (auto-route -> presentado). Vale para las presentaciones del codigo y del
+    agente. Medido 2-4 dic: 71 toques/dia a US$ 0,033 c/u (~US$ 70/mes) y ~14 s
+    de demora del agente. Interruptor KV pt2_zona por autoAdmin (`zona: off`
+    para apagar). Fase 2 (botones de promo) pendiente.
   - campaign-report tambien acepta la API key de Kapso del proyecto como
     `key` (la del secreto, no la de `kapso_key`); el secreto KAPSO_API_KEY de
     campaign-report quedo igual al de send-presentation.
