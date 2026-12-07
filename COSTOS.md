@@ -322,6 +322,34 @@ Siguientes candidatos (medidos el mismo dia, sin aplicar):
 - El agente se activa (~25.000 tokens) solo para callar ante los botones del
   aviso de Shalom, reacciones y "ok/gracias": un filtro antes del agente lo evita.
 
+## Mensajes que cobra Kapso (2026-12-07)
+
+Medido del 3 al 6-dic (4 dias, hora Lima) en los dos numeros conectados (981 y
+451; el 348 y el 600 ya no estan en el proyecto): **6.571 salientes/dia = 197
+mil al mes**, exactamente los "100 mil incluidos + 97 mil extra" de la factura
+de Kapso (US$ 195 de excedente, ~US$ 2 por mil). Kapso cuenta los SALIENTES; los
+1.925 entrantes/dia no entran en esa cuenta.
+
+| salientes/dia | de anuncio | sin anuncio | Meta cobra/dia |
+|---|---|---|---|
+| presentacion 2.311 (27%) | 1.641 | 670 | 649 |
+| seguimientos s1-s7 2.820 (43%) | 1.660 | 1.160 | 971 |
+| respuestas (agente/asesoras) 1.148 | 496 | 652 | 568 |
+| plantillas 293 | 1 | 292 | 224 |
+
+- Presentacion: 290/dia de anuncio con **5,7 mensajes de media** (mediana 5);
+  216/dia sin anuncio con 3,1 (la compacta de la tanda 2, desde el 1-oct). Las
+  de anuncio Meta no las cobra (free_entry_point), por eso quedaron largas;
+  ahora solo pesan en Kapso.
+- Seguimientos (por telefono, antes del siguiente toque): responde s1 10,9%,
+  s2 6,9%, s3 4,5%, s5 4,0%, s6 3,3%, s7 3,0-3,8% (a 72 h). Meta cobra ~40% de
+  s1-s6 y solo 5% del s7.
+- Ojo al agrupar: el que vuelve despues del s7 cae en OTRA conversacion de
+  Kapso; contar por telefono, no por whatsapp_conversation_id.
+- Meta, a la tarifa de ~US$ 0,03 por mensaje de servicio medida en octubre,
+  cobra ~2.400 salientes/dia: del orden de 10x lo que cobra Kapso por los
+  mismos mensajes. Confirmar contra la factura de Meta.
+
 ## Como reproducirlo
 
 Los mensajes se bajan del proxy de Meta de Kapso, con cursor:
