@@ -131,6 +131,14 @@ async function handleRequest(request, env = globalThis) {
     return json(await fetchPrimerTurno(env, config, params), 200);
   }
 
+  // Auditoria de ubicaciones (solo lectura): por pedido, canal de Kapta,
+  // metodo de pago, zona y si tiene la ubicacion GPS (_cod_ubicacion u otro
+  // metadato de ubicacion). Sirve para saber como marca Kapta los pedidos de
+  // asesora y si los del bot guardan la ubicacion igual que el formulario web.
+  if (params.only === "ubicaciones") {
+    return json(await auditarUbicaciones(config, resolveRange(params)), 200);
+  }
+
   // Modo ligero SOLO ventas por anuncio (sin Meta, que tumba el reporte completo
   // cuando la cuenta no esta conectada). Sirve para ver que anuncios trajeron los
   // pedidos en un rango, que es lo que explica los saltos de conversion diaria.
@@ -1968,6 +1976,54 @@ async function fetchPrimerTurno(env, config, params, ahora = Date.now()) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Auditoria de ubicaciones (only=ubicaciones)
+// ---------------------------------------------------------------------------
+const UBICACION_META_RE = /ubic|gps|lat|lng|long|mapa|map|coord|location/i;
+
+async function auditarUbicaciones(config, range) {
+  if (!config.wooStoreUrl || !config.wooKey || !config.wooSecret) return { ok: false, error: "sin_woo" };
+  const auth = `Basic ${btoa(`${config.wooKey}:${config.wooSecret}`)}`;
+  const after = new Date(Date.parse(range.sinceIso) - 1000).toISOString().slice(0, 19);
+  const before = new Date(Date.parse(range.untilIso) + 1000).toISOString().slice(0, 19);
+  const pedidos = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const q = new URLSearchParams({ after, before, dates_are_gmt: "true", status: "any", per_page: "100", page: String(page), orderby: "date", order: "desc",
+      _fields: "id,number,status,date_created_gmt,payment_method,payment_method_title,billing,shipping,shipping_lines,meta_data,created_via" });
+    const r = await fetchConTiempo(`${config.wooStoreUrl}/wp-json/wc/v3/orders?${q}`, { headers: { Authorization: auth, Accept: "application/json" } });
+    if (!r.ok) return { ok: false, error: `woo ${r.status}` };
+    const lote = await r.json();
+    pedidos.push(...(Array.isArray(lote) ? lote : []));
+    if (!Array.isArray(lote) || lote.length < 100) break;
+  }
+  const meta = (o, k) => (o.meta_data || []).find((m) => m.key === k)?.value;
+  const resumen = {};
+  const clavesUbicacion = {};
+  const ejemplos = {};
+  for (const o of pedidos) {
+    const canal = String(meta(o, "kapta_channel") || meta(o, "source") || o.created_via || "?");
+    const region = String(o.shipping?.state || o.billing?.state || "?");
+    const ciudad = String(o.shipping?.city || o.billing?.city || "?");
+    const envio = (o.shipping_lines || []).map((l) => l.method_title).join(" + ") || "?";
+    const conUbic = meta(o, "_cod_ubicacion");
+    const k = `${canal} | ${o.payment_method || "?"} | ${o.status}`;
+    resumen[k] = resumen[k] || { pedidos: 0, conCodUbicacion: 0, lima: 0, limaConUbicacion: 0 };
+    resumen[k].pedidos += 1;
+    const esLima = /lima/i.test(region) || /^LIM$/i.test(region);
+    if (esLima) resumen[k].lima += 1;
+    if (conUbic) { resumen[k].conCodUbicacion += 1; if (esLima) resumen[k].limaConUbicacion += 1; }
+    for (const m of o.meta_data || []) {
+      if (!UBICACION_META_RE.test(m.key)) continue;
+      const ck = `${canal} :: ${m.key}`;
+      clavesUbicacion[ck] = (clavesUbicacion[ck] || 0) + 1;
+      if (!ejemplos[ck]) ejemplos[ck] = { pedido: `#${o.number}`, valor: String(typeof m.value === "string" ? m.value : JSON.stringify(m.value)).slice(0, 220) };
+    }
+    const ek = `${canal} :: zona`;
+    if (!ejemplos[ek]) ejemplos[ek] = { pedido: `#${o.number}`, region, ciudad, envio, metodo: o.payment_method_title || o.payment_method, created_via: o.created_via, claves: (o.meta_data || []).map((m) => m.key).filter((x) => !x.startsWith("_wc")).slice(0, 40) };
+  }
+  return { ok: true, range: { since: range.since, until: range.until }, total: pedidos.length, resumen, clavesUbicacion, ejemplos };
+}
+
 // z de dos proporciones, y la misma dividida por 1,51: las tasas diarias de este
 // proyecto estan 2,28x sobredispersas respecto de la binomial (EXPERIMENTOS.md),
 // asi que la z binomial sola sobreestima la significancia. Decidir con la
@@ -1983,4 +2039,4 @@ function zDosProporciones(a, b) {
   return { z: round2(z), zCorregida: round2(z / 1.51) };
 }
 
-globalThis.__kenkuCampaignReport = { buildReport, buildConversion, buildTelegramSummary, fetchOrderAggregates, fetchBotOrders, fetchMetaInsights, fetchConversationStats, handleRequest, handler, resolveRange, normalizeWooOrder, shopifyPart, getConfig, resumenPruebaK, fetchPrimerTurno };
+globalThis.__kenkuCampaignReport = { buildReport, buildConversion, buildTelegramSummary, fetchOrderAggregates, fetchBotOrders, fetchMetaInsights, fetchConversationStats, handleRequest, handler, resolveRange, normalizeWooOrder, shopifyPart, getConfig, resumenPruebaK, fetchPrimerTurno, auditarUbicaciones };

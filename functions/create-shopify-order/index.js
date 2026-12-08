@@ -701,6 +701,10 @@ async function handleWooOrder(input, env, payload = {}) {
     || Boolean(input.stockPorValidar || input.stock_por_validar || input.stockValidationRequired || input.stock_validation_required);
 
   const location = wooLocation(input);
+  // Ubicacion que el cliente compartio por WhatsApp mientras daba sus datos: va en
+  // el pedido desde que se crea, que es cuando Kapta lo toma (best effort).
+  const puntoPrevio = await ultimaUbicacionDelChat(env, input, payload, Date.now(), UBICACION_PREVIA_MS).catch(() => ({}));
+  const puntoUrl = puntoPrevio?.ubicacion ? enlacePuntoDeEntrega(puntoPrevio.ubicacion.lat, puntoPrevio.ubicacion.lng) : "";
   const email = normalizeEmail(customer.email || input.email);
   const totals = spreadWooDiscount(lines, discountTotal);
   const specialNote = sanitizeNoteText(input.specialDeliveryNote || input.special_delivery_note);
@@ -731,8 +735,13 @@ async function handleWooOrder(input, env, payload = {}) {
     shipping_lines: [shippingFee > 0
       ? { method_id: "flat_rate", method_title: "Envio", total: money(shippingFee).toFixed(2) }
       : { method_id: "free_shipping", method_title: "Envío gratis", total: "0.00" }],
-    customer_note: specialNote ? `Fecha/hora solicitada: ${specialNote}` : "",
-    meta_data: wooMeta(input, woo, discountTotal, { abVariant: abVariantDelLead, stockToValidate }),
+    customer_note: puntoUrl
+      ? notaConPunto(specialNote ? `Fecha/hora solicitada: ${specialNote}` : "", puntoUrl)
+      : (specialNote ? `Fecha/hora solicitada: ${specialNote}` : ""),
+    meta_data: [
+      ...wooMeta(input, woo, discountTotal, { abVariant: abVariantDelLead, stockToValidate }),
+      ...(puntoUrl ? [{ key: UBICACION_URL_KEY, value: puntoUrl }, { key: UBICACION_FUENTE_KEY, value: "whatsapp" }] : []),
+    ],
   };
   // La nota con los productos ya resueltos (nombre y talla) y el total calculado, aunque el agente solo haya mandado
   // el handle o el ID de la variante.
@@ -2072,19 +2081,37 @@ function normalizePhone(value) {
 //      pasan por el modelo: las lee la funcion);
 //   2) busca el pedido vigente del mismo celular en las ultimas 72 h (o el que
 //      nombre el agente);
-//   3) escribe `_cod_ubicacion` {lat, lng, fuente, confirmado} en el pedido de
-//      WooCommerce + una nota con el enlace de Google Maps. Es la misma clave
-//      del formulario de COD Core: Kapta la toma como el punto del pedido.
-const UBICACION_META_KEY = "_cod_ubicacion";
+//   3) escribe el enlace de Google Maps en `ubicacion_entrega` y la linea
+//      "Punto de entrega: <enlace>" al final de la nota del cliente, igual que el
+//      paso de ubicacion del formulario de COD Core: es lo que lee Kapta
+//      (kenkupe-woo docs/kapta/punto-de-entrega.md). Mas una nota privada.
+// Hasta el 2026-12-08 escribia `_cod_ubicacion`, que es el ESTADO interno de
+// ese paso del plugin (token, vence, cerrado...): Kapta no lo lee y en un pedido
+// del formulario lo pisaba. Ya no se toca.
+const UBICACION_URL_KEY = "ubicacion_entrega";
+const UBICACION_FUENTE_KEY = "ubicacion_entrega_fuente";
 const UBICACION_VENTANA_MS = 72 * 3600 * 1000;
+// Al CREAR el pedido se toma la ubicacion que el cliente compartio mientras daba
+// sus datos, si es de las ultimas 24 h.
+const UBICACION_PREVIA_MS = 24 * 3600 * 1000;
+
+// Mismo formato que maps_url() de COD Core: 6 decimales.
+function enlacePuntoDeEntrega(lat, lng) {
+  return `https://www.google.com/maps?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
+}
+
+function notaConPunto(nota, url) {
+  return `${String(nota || "").trim()} Punto de entrega: ${url}`.trim();
+}
 
 function enPeru(lat, lng) {
   return Number.isFinite(lat) && Number.isFinite(lng) && lat >= -18.6 && lat <= 0.1 && lng >= -81.5 && lng <= -68.5;
 }
 
-async function ultimaUbicacionDelChat(env, input, payload, now = Date.now()) {
+async function ultimaUbicacionDelChat(env, input, payload, now = Date.now(), ventanaMs = UBICACION_VENTANA_MS) {
   const apiKey = env.KAPSO_API_KEY || env.kAPSOAPIKEY || globalThis.KAPSO_API_KEY || globalThis.kAPSOAPIKEY;
-  const conversationId = input.conversationId || input.conversation_id;
+  const conversationId = input.conversationId || input.conversation_id
+    || payload?.whatsapp_context?.conversation?.id || payload?.execution_context?.context?.conversation_id;
   const phoneNumberId = input.phoneNumberId || input.phone_number_id || payload?.whatsapp_context?.conversation?.phone_number_id;
   if (!apiKey || !conversationId || !phoneNumberId) return { error: "sin_contexto" };
   const url = `https://api.kapso.ai/meta/whatsapp/v24.0/${encodeURIComponent(phoneNumberId)}/messages?conversation_id=${encodeURIComponent(conversationId)}&direction=inbound&limit=50`;
@@ -2106,7 +2133,7 @@ async function ultimaUbicacionDelChat(env, input, payload, now = Date.now()) {
       nombre: m.location.name || null,
       direccion: m.location.address || null,
     }))
-    .filter((u) => enPeru(u.lat, u.lng) && u.ts >= now - UBICACION_VENTANA_MS)
+    .filter((u) => enPeru(u.lat, u.lng) && u.ts >= now - ventanaMs)
     .sort((a, b) => b.ts - a.ts);
   return ubicaciones[0] ? { ubicacion: ubicaciones[0] } : { error: "sin_ubicacion" };
 }
@@ -2122,7 +2149,7 @@ async function pedidoVigenteDelCelular(woo, phone, numero, now = Date.now()) {
     per_page: "20",
     orderby: "date",
     order: "desc",
-    _fields: "id,number,status,date_created_gmt,billing,shipping_lines",
+    _fields: "id,number,status,date_created_gmt,billing,shipping_lines,customer_note,meta_data",
   });
   let orders;
   try {
@@ -2167,15 +2194,33 @@ async function handleGuardarUbicacion(input, env, payload, now = Date.now()) {
     });
   }
   const { lat, lng } = u.ubicacion;
-  const mapa = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-  const valor = { lat, lng, fuente: "whatsapp", confirmado: true, compartida_at: new Date(u.ubicacion.ts).toISOString(), wamid: u.ubicacion.id };
-  if (dryRun) return json({ ok: true, dryRun: true, order: `#${p.order.number}`, ubicacion: valor, mapa });
+  const mapa = enlacePuntoDeEntrega(lat, lng);
+  const previo = String((p.order.meta_data || []).find((m) => m?.key === UBICACION_URL_KEY)?.value || "").trim();
+  // Si el pedido ya tiene punto de entrega (el del formulario o uno anterior),
+  // no se pisa: el equipo decide con la nota. Mismo punto: no hay nada que hacer.
+  const pisar = !previo;
+  if (dryRun) return json({ ok: true, dryRun: true, order: `#${p.order.number}`, mapa, yaTenia: previo || null, escribiria: pisar });
   try {
-    await wooApi(woo, `/orders/${p.order.id}`, { method: "PUT", body: { meta_data: [{ key: UBICACION_META_KEY, value: JSON.stringify(valor) }] } });
-    await wooApi(woo, `/orders/${p.order.id}/notes`, {
-      method: "POST",
-      body: { note: `Ubicacion compartida por WhatsApp (bot): ${mapa}${u.ubicacion.direccion ? ` — ${u.ubicacion.direccion}` : ""}`, customer_note: false },
-    }).catch(() => null);
+    if (pisar) {
+      await wooApi(woo, `/orders/${p.order.id}`, {
+        method: "PUT",
+        body: {
+          customer_note: notaConPunto(p.order.customer_note, mapa),
+          meta_data: [{ key: UBICACION_URL_KEY, value: mapa }, { key: UBICACION_FUENTE_KEY, value: "whatsapp" }],
+        },
+      });
+    }
+    if (previo !== mapa) {
+      await wooApi(woo, `/orders/${p.order.id}/notes`, {
+        method: "POST",
+        body: {
+          note: pisar
+            ? `Punto de entrega compartido por WhatsApp: ${mapa}${u.ubicacion.direccion ? ` — ${u.ubicacion.direccion}` : ""}`
+            : `El cliente compartio OTRA ubicacion por WhatsApp: ${mapa}. El punto de entrega del pedido sigue siendo ${previo}; si hay que cambiarlo, corregirlo en Kapta.`,
+          customer_note: false,
+        },
+      }).catch(() => null);
+    }
   } catch (error) {
     return json({ ok: false, reason: "woo_error", error: safeError(error), message: "No pude guardar la ubicacion en el pedido. Agradecele igual y avisa con notify_team (note con el codigo del pedido y que compartio su ubicacion)." });
   }

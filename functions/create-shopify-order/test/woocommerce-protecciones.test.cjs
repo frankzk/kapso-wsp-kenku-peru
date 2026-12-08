@@ -36,6 +36,13 @@ globalThis.fetch = async (url, opts = {}) => {
   if (/\/wp-json\/wc\/v3\/orders\/\d+\/notes$/.test(u)) return new Response("{}", { status: 201 });
   if (u.includes("/functions/05a6107d-6488-4bb3-8088-9f2fce140b5e/invoke")) return new Response(JSON.stringify({ shippingMode: coverageMode }));
   if (u.includes("/meta/whatsapp/") && u.includes("/messages")) {
+    if (u.includes("conversation_id=conv-loc")) {
+      const hace = (h) => String(Math.floor((Date.now() - h * 3600000) / 1000));
+      return new Response(JSON.stringify({ data: [
+        { id: "wamid.vieja", type: "location", timestamp: hace(30), location: { latitude: -12.0, longitude: -77.0 } },
+        { id: "wamid.L", type: "location", timestamp: hace(1), location: { latitude: -12.0868, longitude: -77.0365 } },
+      ], paging: {} }));
+    }
     const referral = u.includes("conversation_id=conv-ad") ? [{ referral: { source_type: "ad", source_id: "AD-CONV", headline: "Del chat" } }] : [];
     return new Response(JSON.stringify({ data: referral, paging: {} }));
   }
@@ -102,6 +109,24 @@ caso("caso feliz: crea el pedido, guarda el candado y registra el A/D (misma res
   for (const t of ["kapso", "whatsapp", "kenku", "contraentrega", "ab-d", "promo-whatsapp", "stock-por-validar", "ctwa-ad"]) assert.ok(tags.includes(t), `${t} en ${m.kapta_tags}`);
   assert.strictEqual(m.kapso_tags, undefined, "ya no va kapso_tags (nadie lo lee)");
   assert.strictEqual(r.stockToValidate, true, "la rodillera esta agotada en el catalogo");
+});
+
+caso("ubicacion compartida mientras daba sus datos: el pedido nace con el punto de entrega (lo que lee Kapta)", async () => {
+  const r = await call({ input: { ...base, conversationId: "conv-loc" }, whatsapp_context: { conversation: { id: "conv-loc", phone_number_id: "951608524703564" } } }, envWoo());
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  const order = posts()[0].body;
+  const m = meta(order);
+  assert.strictEqual(m.ubicacion_entrega, "https://www.google.com/maps?q=-12.086800,-77.036500");
+  assert.strictEqual(m.ubicacion_entrega_fuente, "whatsapp");
+  assert.strictEqual(m._cod_ubicacion, undefined);
+  assert.strictEqual(order.customer_note, "Punto de entrega: https://www.google.com/maps?q=-12.086800,-77.036500");
+});
+caso("sin ubicacion en el chat: el pedido sale como siempre", async () => {
+  const r = await call({ input: base, ...vars }, envWoo());
+  assert.strictEqual(r.ok, true);
+  const m = meta(posts()[0].body);
+  assert.strictEqual(m.ubicacion_entrega, undefined);
+  assert.strictEqual(posts()[0].body.customer_note, "");
 });
 
 caso("repetido dentro de la ventana: no crea el segundo pedido", async () => {
